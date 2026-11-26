@@ -1,0 +1,25 @@
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import PanelLayout from '../../components/PanelLayout';
+import StatusBadge from '../../components/StatusBadge';
+
+export default function Modulos({ name, basePath, assignment, modules, flash }) {
+    const [busy, setBusy] = useState(false);
+    const { errors } = usePage().props;
+
+    function change(module, active) {
+        setBusy(true);
+        router.post(`${basePath}/asignaciones/${assignment.AplicativoClienteId}/modulos/${module.Id}`, { activo: active }, { preserveScroll: true, onFinish: () => setBusy(false) });
+    }
+
+    return <PanelLayout name={name} basePath={basePath} current="asignaciones">
+        <Head title="Módulos asignados" />
+        <section className="hero"><span className="eyebrow">ASIGNACIÓN</span><h1>Módulos</h1><p>{assignment.ClienteNombre} · {assignment.AplicativoNombre || assignment.AplicativoId}</p></section>
+        <Link className="text-button" href={`${basePath}/asignaciones`}>← Volver a asignaciones</Link>
+        {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
+        {errors.modulo && <p className="error" role="alert">{errors.modulo}</p>}
+        <section className="table-card"><div className="table-scroll"><table><thead><tr><th>Código</th><th>Módulo</th><th>Estado</th><th>Acceso</th></tr></thead><tbody>
+            {modules.map((module) => <tr key={module.Id}><td>{module.ModuloId}</td><td>{module.Nombre || '—'}</td><td><StatusBadge status={module.Estado} /></td><td><button className="secondary-button" type="button" disabled={busy || (!module.ModuloAccesoId && module.Estado !== 'A')} onClick={() => change(module, !module.ModuloAccesoId)}>{module.ModuloAccesoId ? 'Deshabilitar' : 'Habilitar'}</button></td></tr>)}
+        </tbody></table></div>{modules.length === 0 && <p className="empty-state">Este aplicativo no tiene módulos.</p>}</section>
+    </PanelLayout>;
+}

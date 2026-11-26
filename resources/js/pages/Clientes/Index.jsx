@@ -1,0 +1,121 @@
+import { Head, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import PanelLayout from '../../components/PanelLayout';
+import DeleteButton from '../../components/DeleteButton';
+import Modal from '../../components/Modal';
+import StatusBadge from '../../components/StatusBadge';
+
+export default function Index({ name, basePath, clients, search, flash }) {
+    const [query, setQuery] = useState(search);
+    const [editing, setEditing] = useState(null);
+    const [formVisible, setFormVisible] = useState(false);
+    const form = useForm({ Nit: '', Nombre: '', Estado: 'A', Imagen: '' });
+
+    function openForm(client = null) {
+        setEditing(client);
+        form.clearErrors();
+        form.setData({
+            Nit: client?.Nit ?? '',
+            Nombre: client?.Nombre ?? '',
+            Estado: client ? (client.Estado ?? '') : 'A',
+            Imagen: client?.Imagen ?? '',
+        });
+        setFormVisible(true);
+    }
+
+    function submit(event) {
+        event.preventDefault();
+        const options = { onSuccess: () => setFormVisible(false) };
+        if (editing) form.patch(`${basePath}/clientes/${editing.ClienteId}`, options);
+        else form.post(`${basePath}/clientes`, options);
+    }
+
+    function searchPage(event) {
+        event.preventDefault();
+        router.get(`${basePath}/clientes`, { q: query }, { preserveState: true });
+    }
+
+    function changePage(page) {
+        router.get(`${basePath}/clientes`, { q: search, page }, { preserveState: true });
+    }
+
+    return (
+        <PanelLayout name={name} basePath={basePath} current="clientes">
+            <Head title="Clientes" />
+            <section className="hero">
+                <span className="eyebrow">ADMINISTRACIÓN</span>
+                <h1>Clientes</h1>
+                <p>Consulta y administra los clientes registrados.</p>
+            </section>
+            {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
+            <div className="toolbar">
+                <form className="search-form" onSubmit={searchPage}>
+                    <label className="visually-hidden" htmlFor="buscar">Buscar por NIT o nombre</label>
+                    <input id="buscar" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} placeholder="Buscar por NIT o nombre" />
+                    <button className="secondary-button" type="submit">Buscar</button>
+                </form>
+                <button className="primary-button" type="button" onClick={() => openForm()}>Nuevo cliente</button>
+            </div>
+            {formVisible && (
+                <Modal title={editing ? 'Editar cliente' : 'Nuevo cliente'} onClose={() => { if (!form.processing) setFormVisible(false); }}>
+                    <form onSubmit={submit} className="client-form">
+                        <div>
+                            <label htmlFor="nit">NIT</label>
+                            <input id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
+                            {editing && <small>El NIT no se modifica al editar.</small>}
+                            {form.errors.Nit && <p className="error" role="alert">{form.errors.Nit}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="nombre">Nombre</label>
+                            <input id="nombre" required minLength={3} maxLength={100} value={form.data.Nombre} onChange={(event) => form.setData('Nombre', event.target.value)} />
+                            {form.errors.Nombre && <p className="error" role="alert">{form.errors.Nombre}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="estado">Estado</label>
+                            <select id="estado" required value={form.data.Estado} onChange={(event) => form.setData('Estado', event.target.value)}>
+                                <option value="">Seleccionar estado</option>
+                                <option value="A">Activo</option>
+                                <option value="I">Inactivo</option>
+                            </select>
+                            {form.errors.Estado && <p className="error" role="alert">{form.errors.Estado}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="imagen">Ruta de imagen (opcional)</label>
+                            <input id="imagen" maxLength={190} value={form.data.Imagen} onChange={(event) => form.setData('Imagen', event.target.value)} />
+                            {form.errors.Imagen && <p className="error" role="alert">{form.errors.Imagen}</p>}
+                        </div>
+                        <div className="form-actions">
+                            <button className="primary-button" type="submit" disabled={form.processing}>{form.processing ? 'Guardando…' : 'Guardar'}</button>
+                            <button className="secondary-button" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}>Cancelar</button>
+                        </div>
+                    </form>
+                </Modal>
+            )}
+            <section className="table-card" aria-label="Listado de clientes">
+                <div className="table-scroll">
+                    <table>
+                        <thead><tr><th>NIT</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody>
+                            {clients.data.map((client) => (
+                                <tr key={client.ClienteId}>
+                                    <td>{client.Nit || '—'}</td>
+                                    <td>{client.Nombre || '—'}</td>
+                                    <td><StatusBadge status={client.Estado} /></td>
+                                    <td><button className="text-button" type="button" onClick={() => openForm(client)}>Editar</button> <DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                {clients.data.length === 0 && <p className="empty-state">No se encontraron clientes.</p>}
+                <div className="pagination">
+                    <span>{clients.total} clientes · Página {clients.current_page} de {clients.last_page}</span>
+                    <div>
+                        <button className="secondary-button" type="button" disabled={clients.current_page <= 1} onClick={() => changePage(clients.current_page - 1)}>Anterior</button>
+                        <button className="secondary-button" type="button" disabled={clients.current_page >= clients.last_page} onClick={() => changePage(clients.current_page + 1)}>Siguiente</button>
+                    </div>
+                </div>
+            </section>
+        </PanelLayout>
+    );
+}
