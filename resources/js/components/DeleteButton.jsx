@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import Icon from './Icon';
 import Modal from './Modal';
 
 export default function DeleteButton({ url, label }) {
@@ -15,7 +16,7 @@ export default function DeleteButton({ url, label }) {
     }
 
     return <>
-        <button className="text-button delete-button" type="button" disabled={busy} onClick={() => setConfirming(true)}>Eliminar</button>
+        <button aria-label={`Eliminar ${label}`} title="Eliminar" className="table-action table-action-danger" type="button" disabled={busy} onClick={() => setConfirming(true)}><Icon name="trash" className="size-4" /></button>
         {confirming && <Modal title={`¿Eliminar ${label}?`} onClose={() => { if (!busy) setConfirming(false); }}>
             <p className="confirm-message">Esta acción no se puede deshacer.</p>
             <div className="confirm-actions">

@@ -198,4 +198,39 @@ class PanelAuthenticationTest extends TestCase
         $response->assertSessionMissing('_old_input.clave');
         $response->assertSessionMissing('_old_input.clave_confirmation');
     }
+
+    public function test_user_can_be_deactivated_without_changing_other_details(): void
+    {
+        $this->user();
+        $other = User::factory()->create(['name' => 'Otro administrador']);
+        $password = $other->password;
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->patch('/usuarios/'.$other->id, ['estado' => 'I'])->assertRedirect('/usuarios');
+
+        $this->assertDatabaseHas('users', ['id' => $other->id, 'name' => 'Otro administrador', 'password' => $password, 'is_actived' => false]);
+    }
+
+    public function test_quick_deactivation_cannot_disable_the_last_active_user(): void
+    {
+        $user = $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->patch('/usuarios/'.$user->id, ['estado' => 'I'])->assertSessionHasErrors('estado');
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'is_actived' => true]);
+    }
+
+    public function test_quick_deactivation_of_own_user_invalidates_the_session(): void
+    {
+        $user = $this->user();
+        User::factory()->create();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->patch('/usuarios/'.$user->id, ['estado' => 'I'])->assertRedirect('/usuarios');
+        $this->get('/usuarios')->assertRedirect('/login');
+
+        $this->assertGuest();
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'is_actived' => false]);
+    }
 }

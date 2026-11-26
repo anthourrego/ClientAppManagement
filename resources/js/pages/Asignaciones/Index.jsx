@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import PanelLayout from '../../components/PanelLayout';
 import DeleteButton from '../../components/DeleteButton';
+import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 
@@ -45,7 +46,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
             <Head title="Asignaciones" />
             <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Asignaciones</h1><p>Relaciona clientes con sus aplicativos y habilita sus módulos.</p></section>
             {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
-            <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}>Nueva asignación</button></div>
+            <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nueva asignación</button></div>
             {visible && <Modal title={editing ? 'Editar asignación' : 'Nueva asignación'} onClose={() => { if (!form.processing) { form.reset('Clave', 'ClaveAPI'); setVisible(false); } }}>
                 {form.errors.asignacion && <p className="error" role="alert">{form.errors.asignacion}</p>}
                 <form className="client-form" onSubmit={submit}>
@@ -59,11 +60,11 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                         {editing && type === 'password' && <small>Dejar vacío para conservar el valor actual.</small>}
                         {form.errors[key] && <p className="error" role="alert">{form.errors[key]}</p>}
                     </div>)}
-                    <div className="form-actions"><button className="primary-button" type="submit" disabled={form.processing}>Guardar</button><button className="secondary-button" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}>Cancelar</button></div>
+                    <div className="form-actions"><button className="secondary-button" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </form>
             </Modal>}
             <section className="table-card"><div className="table-scroll"><table><thead><tr><th>Cliente</th><th>Aplicativo</th><th>Base de datos</th><th>Licencias</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-                {assignments.data.map((item) => <tr key={item.AplicativoClienteId}><td>{item.ClienteNombre || item.ClienteId}</td><td>{item.AplicativoNombre || item.AplicativoId}</td><td>{item.BaseDatos || '—'}</td><td>{item.NumUsuLic ?? '—'}</td><td><StatusBadge status={item.Estado} /></td><td><button className="text-button" type="button" onClick={() => open(item)}>Editar</button> <Link className="text-button" href={`${basePath}/asignaciones/${item.AplicativoClienteId}/modulos`}>Módulos</Link> <DeleteButton url={`${basePath}/asignaciones/${item.AplicativoClienteId}`} label="esta asignación" /></td></tr>)}
+                {assignments.data.map((item) => <tr key={item.AplicativoClienteId}><td>{item.ClienteNombre || item.ClienteId}</td><td>{item.AplicativoNombre || item.AplicativoId}</td><td>{item.BaseDatos || '—'}</td><td>{item.NumUsuLic ?? '—'}</td><td><StatusBadge status={item.Estado} /></td><td><div className="table-actions"><button aria-label="Editar asignación" title="Editar" className="secondary-button table-action" type="button" onClick={() => open(item)}><Icon name="edit" className="size-4" /></button><Link aria-label="Administrar módulos" title="Módulos" className="secondary-button table-action" href={`${basePath}/asignaciones/${item.AplicativoClienteId}/modulos`}><Icon name="modules" className="size-4" /></Link><DeleteButton url={`${basePath}/asignaciones/${item.AplicativoClienteId}`} label="esta asignación" /></div></td></tr>)}
             </tbody></table></div>{assignments.data.length === 0 && <p className="empty-state">No hay asignaciones.</p>}
                 <div className="pagination"><span>{assignments.total} registros · Página {assignments.current_page} de {assignments.last_page}</span><div>
                     <button className="secondary-button" disabled={assignments.current_page <= 1} onClick={() => router.get(`${basePath}/asignaciones`, { page: assignments.current_page - 1 })}>Anterior</button>

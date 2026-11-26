@@ -34,7 +34,7 @@ Las migraciones inicial, de copia de cuentas y de conversión de columnas no adm
 4. Ejecute `php artisan panel:create-user` en una terminal segura. El comando pide la contraseña sin mostrarla y no acepta credenciales como argumentos. Todos los usuarios activos del panel tienen acceso de administrador; aún no existen roles diferenciados.
 5. Ejecute `npm install` y `npm run build` para compilar la interfaz.
 
-La conexión SQL Server cifra y valida el certificado por defecto. Active `DB_TRUST_SERVER_CERTIFICATE=true` únicamente con autorización y cuando se entienda que se omite la verificación de identidad del servidor.
+La conexión SQL Server cifra el tráfico por defecto, pero confía en el certificado sin verificar la identidad del servidor. Para validar el certificado, configure `DB_TRUST_SERVER_CERTIFICATE=0` y utilice un certificado confiable.
 
 El panel acepta contraseñas compatibles con `password_verify`, como las creadas por GestionClientes. Solo permite usuarios activos y cierra su sesión si se desactivan o cambia su contraseña. El comando de creación exige contraseñas nuevas de al menos 12 caracteres.
 
@@ -71,4 +71,4 @@ También se pueden ejecutar `php artisan db:seed --class=AplicativoSeeder` y `ph
 
 Por seguridad, no se migraron la contraseña predeterminada ni el seeder que elimina todos los usuarios. Cree el administrador de forma interactiva con `php artisan panel:create-user`. Los seeders de catálogos no crean ni modifican usuarios.
 
-`composer run setup` no ejecuta migraciones. Para producción se requiere HTTPS con certificado confiable, cookies seguras y protección de `.env`, sesiones, logs y base de datos. No active `DB_TRUST_SERVER_CERTIFICATE` sin autorización; no exponga esta versión incompleta.
+`composer run setup` no ejecuta migraciones. Para producción se requiere HTTPS con certificado confiable, cookies seguras y protección de `.env`, sesiones, logs y base de datos. Configure `DB_TRUST_SERVER_CERTIFICATE=0` para validar el certificado de SQL Server; no exponga esta versión incompleta.

@@ -51,7 +51,7 @@ class UsuarioPanelController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
             'estado' => ['required', 'string', Rule::in(['A', 'I'])],
             'clave' => $this->passwordRules(false),
         ], $this->messages());
@@ -61,7 +61,9 @@ class UsuarioPanelController extends Controller
             if ($user->is_actived && $data['estado'] === 'I' && $active->count() <= 1) {
                 throw ValidationException::withMessages(['estado' => 'Debe permanecer al menos un usuario activo.']);
             }
-            $user->name = $data['name'];
+            if (array_key_exists('name', $data)) {
+                $user->name = $data['name'];
+            }
             $user->is_actived = $data['estado'] === 'A';
             if (isset($data['clave']) && $data['clave'] !== '') {
                 $user->password = password_hash($data['clave'], PASSWORD_DEFAULT);

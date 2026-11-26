@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import PanelLayout from '../../components/PanelLayout';
 import DeleteButton from '../../components/DeleteButton';
+import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 
@@ -54,7 +55,7 @@ export default function Index({ name, basePath, clients, search, flash }) {
                     <input id="buscar" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} placeholder="Buscar por NIT o nombre" />
                     <button className="secondary-button" type="submit">Buscar</button>
                 </form>
-                <button className="primary-button" type="button" onClick={() => openForm()}>Nuevo cliente</button>
+                <button className="primary-button" type="button" onClick={() => openForm()}><Icon name="plus" className="size-4 shrink-0" />Nuevo cliente</button>
             </div>
             {formVisible && (
                 <Modal title={editing ? 'Editar cliente' : 'Nuevo cliente'} onClose={() => { if (!form.processing) setFormVisible(false); }}>
@@ -85,8 +86,8 @@ export default function Index({ name, basePath, clients, search, flash }) {
                             {form.errors.Imagen && <p className="error" role="alert">{form.errors.Imagen}</p>}
                         </div>
                         <div className="form-actions">
-                            <button className="primary-button" type="submit" disabled={form.processing}>{form.processing ? 'Guardando…' : 'Guardar'}</button>
-                            <button className="secondary-button" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}>Cancelar</button>
+                            <button className="secondary-button" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button>
+                            <button className="primary-button" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />{form.processing ? 'Guardando…' : 'Guardar'}</button>
                         </div>
                     </form>
                 </Modal>
@@ -101,7 +102,7 @@ export default function Index({ name, basePath, clients, search, flash }) {
                                     <td>{client.Nit || '—'}</td>
                                     <td>{client.Nombre || '—'}</td>
                                     <td><StatusBadge status={client.Estado} /></td>
-                                    <td><button className="text-button" type="button" onClick={() => openForm(client)}>Editar</button> <DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></td>
+                                    <td><div className="table-actions"><button aria-label="Editar cliente" title="Editar" className="secondary-button table-action" type="button" onClick={() => openForm(client)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></div></td>
                                 </tr>
                             ))}
                         </tbody>

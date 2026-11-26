@@ -90,6 +90,7 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .stat strong { color: var(--heading); font-family: 'Manrope', sans-serif; font-size: 1.5rem; font-weight: 800; }
 .stat h2 { color: var(--muted); font-family: 'Open Sans', sans-serif; font-size: .875rem; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.toolbar > .primary-button { gap: .5rem; margin-left: auto; }
 .search-form, .form-actions, .pagination > div { display: flex; flex-wrap: wrap; gap: .6rem; }
 .search-form { flex: 1 1 25rem; align-items: center; }
 .search-form input, .client-form input, .client-form select, .login-card input { width: 100%; padding: .65rem .75rem; border: 1px solid var(--input-border); border-radius: .5rem; outline: none; background: var(--input); color: var(--text); font-size: 1rem; }
@@ -115,7 +116,10 @@ th { color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: u
 .text-button { color: #4d7d16; font-size: .875rem; font-weight: 700; text-decoration: none; }
 .text-button:hover { text-decoration: underline; }
 .text-button + .text-button { margin-left: .5rem; }
-.delete-button { color: #b91c1c; }
+.table-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.table-action { display: inline-flex; width: 2.5rem; height: 2.5rem; align-items: center; justify-content: center; padding: 0; border-radius: .5rem; text-decoration: none; }
+.table-action-danger { border: 1px solid #dc2626; background: #fef2f2; color: #991b1b; }
+.table-action-danger:hover:not(:disabled) { background: #fee2e2; }
 .empty-state { padding: 2rem 1.25rem; text-align: center; color: var(--muted); font-size: .875rem; }
 .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; color: var(--muted); font-size: .875rem; }
 .success-message { padding: .75rem 1rem; border-left: 4px solid #79a52b; border-radius: .75rem; background: #e6f2d3; color: #2f3a14; font-size: .875rem; }
@@ -125,7 +129,8 @@ th { color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: u
 .client-form label, .login-card label { display: block; margin-bottom: .35rem; color: #334155; font-size: .875rem; font-weight: 600; }
 .client-form small { display: block; margin-top: .25rem; color: var(--muted); font-size: .75rem; }
 .client-form p:not(.error) { font-size: .875rem; }
-.form-actions { margin-top: .25rem; }
+.form-actions { justify-content: flex-end; margin-top: .25rem; }
+.form-actions button { gap: .5rem; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: .5rem; background: rgb(23 23 23 / 50%); }
 .modal { display: flex; width: 100%; max-width: 32rem; max-height: calc(100dvh - 1rem); flex-direction: column; overflow: hidden; border-radius: 1rem; background: #fff; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 20%); }
 .modal-header { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding: 1rem; border-bottom: 1px solid var(--border); }
@@ -166,7 +171,9 @@ th { color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: u
 :root[data-theme="dark"] .hero { background: linear-gradient(120deg, #304d19, #17271b); }
 :root[data-theme="dark"] .hero p, :root[data-theme="dark"] .client-form label, :root[data-theme="dark"] .login-card label { color: #cbd5e1; }
 :root[data-theme="dark"] .eyebrow, :root[data-theme="dark"] .text-button { color: #a8d42e; }
-:root[data-theme="dark"] .delete-button, :root[data-theme="dark"] .error, :root[data-theme="dark"] .user-dropdown button { color: #fca5a5; }
+:root[data-theme="dark"] .error, :root[data-theme="dark"] .user-dropdown button { color: #fca5a5; }
+:root[data-theme="dark"] .table-action-danger { border-color: #991b1b; background: #0f172a; color: #fca5a5; }
+:root[data-theme="dark"] .table-action-danger:hover:not(:disabled) { background: rgb(69 10 10 / 70%); }
 :root[data-theme="dark"] .user-dropdown button:hover, :root[data-theme="dark"] .panel-error { background: rgb(69 10 10 / 60%); }
 :root[data-theme="dark"] .secondary-button { border-color: #475569; background: #0f172a; color: #e2e8f0; }
 :root[data-theme="dark"] .secondary-button:hover:not(:disabled) { background: #1e293b; }
