@@ -5,6 +5,7 @@ import DeleteButton from '../../components/DeleteButton';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
+import { formControlClassName, formErrorClassName, formLabelClassName } from '../../components/formStyles';
 
 export default function Index({ name, basePath, catalogo, items, aplicativos, flash }) {
     const isModule = catalogo === 'modulos';
@@ -40,15 +41,15 @@ export default function Index({ name, basePath, catalogo, items, aplicativos, fl
             {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nuevo {label.toLowerCase()}</button></div>
             {visible && <Modal title={editing ? `Editar ${label.toLowerCase()}` : `Nuevo ${label.toLowerCase()}`} onClose={() => { if (!form.processing) setVisible(false); }}>
-                <form className="client-form" onSubmit={submit}>
-                    <div><label htmlFor="codigo">Código</label><input id="codigo" required minLength={3} maxLength={15} readOnly={!!editing} value={form.data[code]} onChange={(e) => form.setData(code, e.target.value)} />{form.errors[code] && <p className="error" role="alert">{form.errors[code]}</p>}</div>
-                    {isModule && <div><label htmlFor="aplicativo">Aplicativo</label><select id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}>
+                <form className="grid gap-4" onSubmit={submit}>
+                    <div><label className={formLabelClassName} htmlFor="codigo">Código</label><input className={formControlClassName} id="codigo" required minLength={3} maxLength={15} readOnly={!!editing} value={form.data[code]} onChange={(e) => form.setData(code, e.target.value)} />{form.errors[code] && <p className={formErrorClassName} role="alert">{form.errors[code]}</p>}</div>
+                    {isModule && <div><label className={formLabelClassName} htmlFor="aplicativo">Aplicativo</label><select className={formControlClassName} id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}>
                         <option value="">Seleccionar aplicativo</option>
                         {aplicativos.filter((app) => app.Estado === 'A' || app.AplicativoId === (editing?.SelectedAplicativoId ?? editing?.AplicativoId)).map((app) => <option key={app.AplicativoId} value={app.AplicativoId}>{app.Nombre || app.AplicativoId}{app.Estado !== 'A' ? ' (inactivo)' : ''}</option>)}
-                    </select>{form.errors.AplicativoId && <p className="error" role="alert">{form.errors.AplicativoId}</p>}</div>}
-                    <div><label htmlFor="nombre">Nombre</label><input id="nombre" required minLength={2} maxLength={100} value={form.data.Nombre} onChange={(e) => form.setData('Nombre', e.target.value)} />{form.errors.Nombre && <p className="error" role="alert">{form.errors.Nombre}</p>}</div>
-                    <div><label htmlFor="estado">Estado</label><select id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.Estado && <p className="error" role="alert">{form.errors.Estado}</p>}</div>
-                    <div className="form-actions"><button className="secondary-button" disabled={form.processing} type="button" onClick={() => setVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button" disabled={form.processing} type="submit"><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
+                    </select>{form.errors.AplicativoId && <p className={formErrorClassName} role="alert">{form.errors.AplicativoId}</p>}</div>}
+                    <div><label className={formLabelClassName} htmlFor="nombre">Nombre</label><input className={formControlClassName} id="nombre" required minLength={2} maxLength={100} value={form.data.Nombre} onChange={(e) => form.setData('Nombre', e.target.value)} />{form.errors.Nombre && <p className={formErrorClassName} role="alert">{form.errors.Nombre}</p>}</div>
+                    <div><label className={formLabelClassName} htmlFor="estado">Estado</label><select className={formControlClassName} id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.Estado && <p className={formErrorClassName} role="alert">{form.errors.Estado}</p>}</div>
+                    <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" disabled={form.processing} type="button" onClick={() => setVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" disabled={form.processing} type="submit"><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </form>
             </Modal>}
             <section className="table-card"><div className="table-scroll"><table><thead><tr><th>Código</th><th>Nombre</th>{isModule && <th>Aplicativo</th>}<th>Estado</th><th>Acciones</th></tr></thead>

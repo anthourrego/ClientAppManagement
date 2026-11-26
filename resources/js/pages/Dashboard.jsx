@@ -5,9 +5,9 @@ import Icon from '../components/Icon';
 export default function Dashboard({ name, counts, basePath }) {
     const cards = [
         ['Clientes', counts.clientes, 'users', 'lime'],
-        ['Aplicativos', counts.aplicativos, 'folder', 'blue'],
-        ['Módulos', counts.modulos, 'modules', 'amber'],
-        ['Asignaciones', counts.asignaciones, 'link', 'green'],
+        ['Aplicativos', counts.aplicativos, 'folder', 'gray'],
+        ['Módulos', counts.modulos, 'modules', 'olive'],
+        ['Asignaciones', counts.asignaciones, 'link', 'leaf'],
     ];
 
     return (

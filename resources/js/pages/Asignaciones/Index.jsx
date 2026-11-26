@@ -5,6 +5,7 @@ import DeleteButton from '../../components/DeleteButton';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
+import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 const initial = { ClienteId: '', AplicativoId: '', Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: '', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
 const fields = [
@@ -48,19 +49,19 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
             {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nueva asignación</button></div>
             {visible && <Modal title={editing ? 'Editar asignación' : 'Nueva asignación'} onClose={() => { if (!form.processing) { form.reset('Clave', 'ClaveAPI'); setVisible(false); } }}>
-                {form.errors.asignacion && <p className="error" role="alert">{form.errors.asignacion}</p>}
-                <form className="client-form" onSubmit={submit}>
-                    {editing ? <><div><label>Cliente</label><p>{editing.ClienteNombre || editing.ClienteId}</p></div><div><label>Aplicativo</label><p>{editing.AplicativoNombre || editing.AplicativoId}</p></div></> : <>
-                        <div><label htmlFor="cliente">Cliente</label><select id="cliente" required value={form.data.ClienteId} onChange={(e) => form.setData('ClienteId', e.target.value)}><option value="">Seleccionar cliente</option>{clientes.map((c) => <option key={c.ClienteId} value={c.ClienteId}>{c.Nombre || c.Nit || c.ClienteId} {c.Nit ? `(${c.Nit})` : ''}</option>)}</select>{form.errors.ClienteId && <p className="error" role="alert">{form.errors.ClienteId}</p>}</div>
-                        <div><label htmlFor="aplicativo">Aplicativo</label><select id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}><option value="">Seleccionar aplicativo</option>{aplicativos.map((a) => <option key={a.AplicativoId} value={a.AplicativoId}>{a.Nombre || a.AplicativoId}</option>)}</select>{form.errors.AplicativoId && <p className="error" role="alert">{form.errors.AplicativoId}</p>}</div>
+                {form.errors.asignacion && <p className={`${formErrorClassName} mb-4`} role="alert">{form.errors.asignacion}</p>}
+                <form className="grid gap-4" onSubmit={submit}>
+                    {editing ? <><div><label className={formLabelClassName}>Cliente</label><p className="text-sm">{editing.ClienteNombre || editing.ClienteId}</p></div><div><label className={formLabelClassName}>Aplicativo</label><p className="text-sm">{editing.AplicativoNombre || editing.AplicativoId}</p></div></> : <>
+                        <div><label className={formLabelClassName} htmlFor="cliente">Cliente</label><select className={formControlClassName} id="cliente" required value={form.data.ClienteId} onChange={(e) => form.setData('ClienteId', e.target.value)}><option value="">Seleccionar cliente</option>{clientes.map((c) => <option key={c.ClienteId} value={c.ClienteId}>{c.Nombre || c.Nit || c.ClienteId} {c.Nit ? `(${c.Nit})` : ''}</option>)}</select>{form.errors.ClienteId && <p className={formErrorClassName} role="alert">{form.errors.ClienteId}</p>}</div>
+                        <div><label className={formLabelClassName} htmlFor="aplicativo">Aplicativo</label><select className={formControlClassName} id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}><option value="">Seleccionar aplicativo</option>{aplicativos.map((a) => <option key={a.AplicativoId} value={a.AplicativoId}>{a.Nombre || a.AplicativoId}</option>)}</select>{form.errors.AplicativoId && <p className={formErrorClassName} role="alert">{form.errors.AplicativoId}</p>}</div>
                     </>}
-                    <div><label htmlFor="estado">Estado</label><select id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.Estado && <p className="error" role="alert">{form.errors.Estado}</p>}</div>
-                    {fields.map(([key, title, maxLength, type]) => <div key={key}><label htmlFor={key}>{title}</label>
-                        <input id={key} type={type || 'text'} autoComplete={type === 'password' ? 'new-password' : undefined} maxLength={maxLength || undefined} min={type === 'number' ? (key === 'NumUsuLic' ? 1 : -2147483648) : undefined} max={type === 'number' ? 2147483647 : undefined} step={type === 'number' ? 1 : undefined} value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} />
-                        {editing && type === 'password' && <small>Dejar vacío para conservar el valor actual.</small>}
-                        {form.errors[key] && <p className="error" role="alert">{form.errors[key]}</p>}
+                    <div><label className={formLabelClassName} htmlFor="estado">Estado</label><select className={formControlClassName} id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.Estado && <p className={formErrorClassName} role="alert">{form.errors.Estado}</p>}</div>
+                    {fields.map(([key, title, maxLength, type]) => <div key={key}><label className={formLabelClassName} htmlFor={key}>{title}</label>
+                        <input className={formControlClassName} id={key} type={type || 'text'} autoComplete={type === 'password' ? 'new-password' : undefined} maxLength={maxLength || undefined} min={type === 'number' ? (key === 'NumUsuLic' ? 1 : -2147483648) : undefined} max={type === 'number' ? 2147483647 : undefined} step={type === 'number' ? 1 : undefined} value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} />
+                        {editing && type === 'password' && <small className={formHintClassName}>Dejar vacío para conservar el valor actual.</small>}
+                        {form.errors[key] && <p className={formErrorClassName} role="alert">{form.errors[key]}</p>}
                     </div>)}
-                    <div className="form-actions"><button className="secondary-button" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
+                    <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </form>
             </Modal>}
             <section className="table-card"><div className="table-scroll"><table><thead><tr><th>Cliente</th><th>Aplicativo</th><th>Base de datos</th><th>Licencias</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>

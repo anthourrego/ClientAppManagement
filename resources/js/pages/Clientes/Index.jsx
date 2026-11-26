@@ -5,6 +5,7 @@ import DeleteButton from '../../components/DeleteButton';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
+import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 export default function Index({ name, basePath, clients, search, flash }) {
     const [query, setQuery] = useState(search);
@@ -50,44 +51,44 @@ export default function Index({ name, basePath, clients, search, flash }) {
             </section>
             {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
             <div className="toolbar">
-                <form className="search-form" onSubmit={searchPage}>
-                    <label className="visually-hidden" htmlFor="buscar">Buscar por NIT o nombre</label>
-                    <input id="buscar" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} placeholder="Buscar por NIT o nombre" />
+                <form className="flex min-w-0 flex-[1_1_25rem] flex-wrap items-center gap-2.5" onSubmit={searchPage}>
+                    <label className="sr-only" htmlFor="buscar">Buscar por NIT o nombre</label>
+                    <input className={`${formControlClassName} max-w-[300px] min-w-0 flex-[1_1_12rem]`} id="buscar" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} placeholder="Buscar por NIT o nombre" />
                     <button className="secondary-button" type="submit">Buscar</button>
                 </form>
                 <button className="primary-button" type="button" onClick={() => openForm()}><Icon name="plus" className="size-4 shrink-0" />Nuevo cliente</button>
             </div>
             {formVisible && (
                 <Modal title={editing ? 'Editar cliente' : 'Nuevo cliente'} onClose={() => { if (!form.processing) setFormVisible(false); }}>
-                    <form onSubmit={submit} className="client-form">
+                    <form onSubmit={submit} className="grid gap-4">
                         <div>
-                            <label htmlFor="nit">NIT</label>
-                            <input id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
-                            {editing && <small>El NIT no se modifica al editar.</small>}
-                            {form.errors.Nit && <p className="error" role="alert">{form.errors.Nit}</p>}
+                            <label className={formLabelClassName} htmlFor="nit">NIT</label>
+                            <input className={formControlClassName} id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
+                            {editing && <small className={formHintClassName}>El NIT no se modifica al editar.</small>}
+                            {form.errors.Nit && <p className={formErrorClassName} role="alert">{form.errors.Nit}</p>}
                         </div>
                         <div>
-                            <label htmlFor="nombre">Nombre</label>
-                            <input id="nombre" required minLength={3} maxLength={100} value={form.data.Nombre} onChange={(event) => form.setData('Nombre', event.target.value)} />
-                            {form.errors.Nombre && <p className="error" role="alert">{form.errors.Nombre}</p>}
+                            <label className={formLabelClassName} htmlFor="nombre">Nombre</label>
+                            <input className={formControlClassName} id="nombre" required minLength={3} maxLength={100} value={form.data.Nombre} onChange={(event) => form.setData('Nombre', event.target.value)} />
+                            {form.errors.Nombre && <p className={formErrorClassName} role="alert">{form.errors.Nombre}</p>}
                         </div>
                         <div>
-                            <label htmlFor="estado">Estado</label>
-                            <select id="estado" required value={form.data.Estado} onChange={(event) => form.setData('Estado', event.target.value)}>
+                            <label className={formLabelClassName} htmlFor="estado">Estado</label>
+                            <select className={formControlClassName} id="estado" required value={form.data.Estado} onChange={(event) => form.setData('Estado', event.target.value)}>
                                 <option value="">Seleccionar estado</option>
                                 <option value="A">Activo</option>
                                 <option value="I">Inactivo</option>
                             </select>
-                            {form.errors.Estado && <p className="error" role="alert">{form.errors.Estado}</p>}
+                            {form.errors.Estado && <p className={formErrorClassName} role="alert">{form.errors.Estado}</p>}
                         </div>
                         <div>
-                            <label htmlFor="imagen">Ruta de imagen (opcional)</label>
-                            <input id="imagen" maxLength={190} value={form.data.Imagen} onChange={(event) => form.setData('Imagen', event.target.value)} />
-                            {form.errors.Imagen && <p className="error" role="alert">{form.errors.Imagen}</p>}
+                            <label className={formLabelClassName} htmlFor="imagen">Ruta de imagen (opcional)</label>
+                            <input className={formControlClassName} id="imagen" maxLength={190} value={form.data.Imagen} onChange={(event) => form.setData('Imagen', event.target.value)} />
+                            {form.errors.Imagen && <p className={formErrorClassName} role="alert">{form.errors.Imagen}</p>}
                         </div>
-                        <div className="form-actions">
-                            <button className="secondary-button" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button>
-                            <button className="primary-button" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />{form.processing ? 'Guardando…' : 'Guardar'}</button>
+                        <div className="mt-1 flex flex-wrap justify-end gap-2.5">
+                            <button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button>
+                            <button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />{form.processing ? 'Guardando…' : 'Guardar'}</button>
                         </div>
                     </form>
                 </Modal>
