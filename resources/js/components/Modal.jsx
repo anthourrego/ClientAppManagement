@@ -11,7 +11,9 @@ export default function Modal({ children, onClose, title }) {
         const previousFocus = document.activeElement;
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        (dialog.current?.querySelector('input:not([readonly]), select, textarea') ?? dialog.current?.querySelector('button'))?.focus();
+        const fields = dialog.current?.querySelectorAll('input:not([type="hidden"]):not(:disabled):not([readonly]), select:not(:disabled), textarea:not(:disabled):not([readonly])') ?? [];
+        const firstEditable = [...fields].find((field) => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden' && !field.closest('[inert]'));
+        (firstEditable ?? dialog.current?.querySelector('button:not(:disabled)'))?.focus();
 
         function onKey(event) {
             if (event.key === 'Escape') close.current();

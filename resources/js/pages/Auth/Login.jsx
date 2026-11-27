@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/Icon';
 import ThemeToggle from '../../components/ThemeToggle';
 import { formControlClassName, formErrorClassName, formLabelClassName } from '../../components/formStyles';
@@ -7,6 +7,13 @@ import { formControlClassName, formErrorClassName, formLabelClassName } from '..
 export default function Login({ basePath }) {
     const form = useForm({ usuario: '', clave: '' });
     const [visible, setVisible] = useState(false);
+    const username = useRef(null);
+
+    useEffect(() => {
+        if (window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches && document.activeElement === document.body) {
+            username.current?.focus();
+        }
+    }, []);
 
     function submit(event) {
         event.preventDefault();
@@ -29,7 +36,7 @@ export default function Login({ basePath }) {
                     <label className={formLabelClassName} htmlFor="usuario">Nombre de usuario <span aria-hidden="true" className="text-[var(--form-error)]">*</span></label>
                     <div className="relative flex items-center">
                         <Icon name="user" className="pointer-events-none absolute left-4 size-5 text-[var(--muted)]" />
-                        <input className={`${formControlClassName} pl-12`} id="usuario" autoComplete="username" autoCapitalize="none" value={form.data.usuario} onChange={(e) => form.setData('usuario', e.target.value)} required maxLength={15} />
+                        <input ref={username} className={`${formControlClassName} pl-12`} id="usuario" autoComplete="username" autoCapitalize="none" value={form.data.usuario} onChange={(e) => form.setData('usuario', e.target.value)} required maxLength={15} />
                     </div>
                     {form.errors.usuario && <p className={formErrorClassName} role="alert">{form.errors.usuario}</p>}
                     <label className={`${formLabelClassName} mt-3`} htmlFor="clave">Contraseña <span aria-hidden="true" className="text-[var(--form-error)]">*</span></label>
