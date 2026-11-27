@@ -7,10 +7,10 @@ import { notifySuccess } from '../lib/notify';
 
 const sections = [
     { key: 'inicio', label: 'Resumen', path: '/', icon: 'home' },
+    { key: 'asignaciones', label: 'Asignaciones', path: '/asignaciones', icon: 'link' },
     { key: 'clientes', label: 'Clientes', path: '/clientes', icon: 'users' },
     { key: 'aplicativos', label: 'Aplicativos', path: '/aplicativos', icon: 'folder' },
     { key: 'modulos', label: 'Módulos', path: '/modulos', icon: 'modules' },
-    { key: 'asignaciones', label: 'Asignaciones', path: '/asignaciones', icon: 'link' },
     { key: 'usuarios', label: 'Usuarios', path: '/usuarios', icon: 'user' },
     { key: 'reportes', label: 'Reportes', path: '/reportes', icon: 'chart' },
 ];

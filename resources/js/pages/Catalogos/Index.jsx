@@ -6,7 +6,8 @@ import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
+import ValidatedForm, { ValidatedControl, ValidationError } from '../../components/ValidatedForm';
+import { formControlClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 export default function Index({ name, basePath, catalogo, items, aplicativos }) {
     const isModule = catalogo === 'modulos';
@@ -41,19 +42,24 @@ export default function Index({ name, basePath, catalogo, items, aplicativos }) 
             <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>{isModule ? 'Módulos' : 'Aplicativos'}</h1><p>{isModule ? 'Cada módulo pertenece a un aplicativo.' : 'Administra los aplicativos disponibles.'}</p></section>
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nuevo {label.toLowerCase()}</button></div>
             {visible && <Modal title={editing ? `Editar ${label.toLowerCase()}` : `Nuevo ${label.toLowerCase()}`} onClose={() => { if (!form.processing) setVisible(false); }}>
-                <form className="grid gap-4" onSubmit={submit}>
+                <ValidatedForm form={form} className="grid gap-4" onSubmit={submit}>
                     <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>
                     <fieldset className="form-section"><legend>Datos del {label.toLowerCase()}</legend>
-                    <div><label className={formLabelClassName} htmlFor="codigo">Código</label><input className={formControlClassName} id="codigo" required minLength={3} maxLength={15} readOnly={!!editing} value={form.data[code]} onChange={(e) => form.setData(code, e.target.value)} />{form.errors[code] && <p className={formErrorClassName} role="alert">{form.errors[code]}</p>}</div>
-                    {isModule && <div><label className={formLabelClassName} htmlFor="aplicativo">Aplicativo</label><select className={formControlClassName} id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}>
+                    <div>
+                        <label className={formLabelClassName} htmlFor="codigo">Código</label>
+                        <ValidatedControl name={code} id="codigo" className={`${formControlClassName}${editing ? ' read-only:cursor-not-allowed read-only:bg-[var(--control-hover)]' : ''}`} aria-describedby={editing ? 'codigo-no-editable' : undefined} required minLength={3} maxLength={15} readOnly={!!editing} value={form.data[code]} onChange={(e) => form.setData(code, e.target.value)} />
+                        {editing && <small id="codigo-no-editable" className={formHintClassName}>El código no se puede modificar después de crear el {label.toLowerCase()}.</small>}
+                        <ValidationError name={code} />
+                    </div>
+                    {isModule && <div><label className={formLabelClassName} htmlFor="aplicativo">Aplicativo</label><ValidatedControl as="select" name="AplicativoId" id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}>
                         <option value="">Seleccionar aplicativo</option>
                         {aplicativos.filter((app) => app.Estado === 'A' || app.AplicativoId === (editing?.SelectedAplicativoId ?? editing?.AplicativoId)).map((app) => <option key={app.AplicativoId} value={app.AplicativoId}>{app.Nombre || app.AplicativoId}{app.Estado !== 'A' ? ' (inactivo)' : ''}</option>)}
-                    </select>{form.errors.AplicativoId && <p className={formErrorClassName} role="alert">{form.errors.AplicativoId}</p>}</div>}
-                    <div><label className={formLabelClassName} htmlFor="nombre">Nombre</label><input className={formControlClassName} id="nombre" required minLength={2} maxLength={100} value={form.data.Nombre} onChange={(e) => form.setData('Nombre', e.target.value)} />{form.errors.Nombre && <p className={formErrorClassName} role="alert">{form.errors.Nombre}</p>}</div>
-                    <div><label className={formLabelClassName} htmlFor="estado">Estado</label><select className={formControlClassName} id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.Estado && <p className={formErrorClassName} role="alert">{form.errors.Estado}</p>}</div>
+                    </ValidatedControl><ValidationError name="AplicativoId" /></div>}
+                    <div><label className={formLabelClassName} htmlFor="nombre">Nombre</label><ValidatedControl name="Nombre" id="nombre" required minLength={2} maxLength={100} value={form.data.Nombre} onChange={(e) => form.setData('Nombre', e.target.value)} /><ValidationError name="Nombre" /></div>
+                    <div><label className={formLabelClassName} htmlFor="estado">Estado</label><ValidatedControl as="select" name="Estado" id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></ValidatedControl><ValidationError name="Estado" /></div>
                     </fieldset>
                     <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" disabled={form.processing} type="button" onClick={() => setVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" disabled={form.processing} type="submit"><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
-                </form>
+                </ValidatedForm>
             </Modal>}
             <section className="table-card"><div className="table-scroll"><table className="responsive-table"><thead><tr><th>Código</th><th>Nombre</th>{isModule && <th>Aplicativo</th>}<th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>{items.data.map((item) => <tr key={item.Id}><td data-label="Código">{item[code]}</td><td data-label="Nombre">{item.Nombre || '—'}</td>{isModule && <td data-label="Aplicativo">{item.AplicativoNombre || item.AplicativoId}</td>}<td data-label="Estado"><StatusBadge status={item.Estado} /></td><td data-label="Acciones"><div className="table-actions"><button aria-label={`Editar ${label.toLowerCase()}`} title="Editar" className="secondary-button table-action" type="button" onClick={() => open(item)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/${catalogo}/${item.Id}`} label={`este ${label.toLowerCase()}`} /></div></td></tr>)}</tbody>

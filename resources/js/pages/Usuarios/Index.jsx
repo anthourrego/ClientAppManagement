@@ -6,7 +6,8 @@ import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
+import ValidatedForm, { ValidatedControl, ValidationError } from '../../components/ValidatedForm';
+import { formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 const initial = { usuario: '', name: '', email: '', estado: 'A', clave: '', clave_confirmation: '' };
 
@@ -47,21 +48,21 @@ export default function Index({ name, basePath, users, currentId }) {
         <Head title="Usuarios del panel" />
         <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Usuarios del panel</h1><p>Todos los usuarios activos tienen acceso de administración.</p></section>
         <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nuevo usuario</button></div>
-        {visible && <Modal title={editing ? 'Editar usuario' : 'Nuevo usuario'} onClose={() => { if (!form.processing) { form.reset('clave', 'clave_confirmation'); setVisible(false); } }}><form className="grid gap-4" onSubmit={submit}>
+        {visible && <Modal title={editing ? 'Editar usuario' : 'Nuevo usuario'} onClose={() => { if (!form.processing) { form.reset('clave', 'clave_confirmation'); setVisible(false); } }}><ValidatedForm form={form} className="grid gap-4" onSubmit={submit}>
             <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>
             <fieldset className="form-section"><legend>Datos del usuario</legend>
-            <div><label className={formLabelClassName} htmlFor="usuario">Usuario</label><input className={formControlClassName} id="usuario" required minLength={3} maxLength={15} readOnly={!!editing} value={form.data.usuario} onChange={(e) => form.setData('usuario', e.target.value)} />{form.errors.usuario && <p className={formErrorClassName} role="alert">{form.errors.usuario}</p>}</div>
-            <div><label className={formLabelClassName} htmlFor="name">Nombre</label><input className={formControlClassName} id="name" required minLength={2} maxLength={255} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />{form.errors.name && <p className={formErrorClassName} role="alert">{form.errors.name}</p>}</div>
-            <div><label className={formLabelClassName} htmlFor="user-email">Correo electrónico (opcional)</label><input className={formControlClassName} id="user-email" type="email" autoComplete="email" maxLength={255} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} />{form.errors.email && <p className={formErrorClassName} role="alert">{form.errors.email}</p>}</div>
-            <div><label className={formLabelClassName} htmlFor="estado">Estado</label><select className={formControlClassName} id="estado" value={form.data.estado} onChange={(e) => form.setData('estado', e.target.value)} required><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.estado && <p className={formErrorClassName} role="alert">{form.errors.estado}</p>}</div>
+            <div><label className={formLabelClassName} htmlFor="usuario">Usuario</label><ValidatedControl name="usuario" id="usuario" required minLength={3} maxLength={15} readOnly={!!editing} value={form.data.usuario} onChange={(e) => form.setData('usuario', e.target.value)} /><ValidationError name="usuario" /></div>
+            <div><label className={formLabelClassName} htmlFor="name">Nombre</label><ValidatedControl name="name" id="name" required minLength={2} maxLength={255} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} /><ValidationError name="name" /></div>
+            <div><label className={formLabelClassName} htmlFor="user-email">Correo electrónico (opcional)</label><ValidatedControl name="email" id="user-email" type="email" autoComplete="email" maxLength={255} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} /><ValidationError name="email" /></div>
+            <div><label className={formLabelClassName} htmlFor="estado">Estado</label><ValidatedControl as="select" name="estado" id="estado" value={form.data.estado} onChange={(e) => form.setData('estado', e.target.value)} required><option value="A">Activo</option><option value="I">Inactivo</option></ValidatedControl><ValidationError name="estado" /></div>
             </fieldset>
             <fieldset className="form-section"><legend>Contraseña</legend>
-            <div><label className={formLabelClassName} htmlFor="clave">{editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label><input className={formControlClassName} id="clave" type="password" autoComplete="new-password" required={!editing} minLength={12} value={form.data.clave} onChange={(e) => form.setData('clave', e.target.value)} /><small className={formHintClassName}>Entre 12 caracteres y 72 bytes.</small>{form.errors.clave && <p className={formErrorClassName} role="alert">{form.errors.clave}</p>}</div>
-            <div><label className={formLabelClassName} htmlFor="clave_confirmation">Confirmar contraseña</label><input className={formControlClassName} id="clave_confirmation" type="password" autoComplete="new-password" required={!editing || !!form.data.clave} value={form.data.clave_confirmation} onChange={(e) => form.setData('clave_confirmation', e.target.value)} /></div>
+            <div><label className={formLabelClassName} htmlFor="clave">{editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label><ValidatedControl name="clave" id="clave" type="password" autoComplete="new-password" required={!editing} minLength={12} value={form.data.clave} onChange={(e) => form.setData('clave', e.target.value)} /><small className={formHintClassName}>Entre 12 caracteres y 72 bytes.</small><ValidationError name="clave" /></div>
+            <div><label className={formLabelClassName} htmlFor="clave_confirmation">Confirmar contraseña</label><ValidatedControl name="clave_confirmation" id="clave_confirmation" type="password" autoComplete="new-password" required={!editing || !!form.data.clave} value={form.data.clave_confirmation} onChange={(e) => form.setData('clave_confirmation', e.target.value)} /><ValidationError name="clave_confirmation" /></div>
             </fieldset>
             {editing?.id === currentId && <p className="text-sm">Si desactivas tu usuario o cambias su contraseña, se cerrará tu sesión.</p>}
             <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => { form.reset('clave', 'clave_confirmation'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
-        </form></Modal>}
+        </ValidatedForm></Modal>}
         {deactivating && <Modal title="Inactivar usuario" onClose={() => { if (!deactivationProcessing) setDeactivating(null); }}>
             <p className="confirm-message">¿Deseas inactivar a {deactivating.usuario}?{deactivating.id === currentId && ' Se cerrará tu sesión.'}</p>
             {deactivationErrors.map((error, index) => <p className={formErrorClassName} role="alert" key={index}>{error}</p>)}

@@ -6,7 +6,8 @@ import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
-import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
+import ValidatedForm, { ValidatedControl, ValidationError } from '../../components/ValidatedForm';
+import { formControlClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 export default function Index({ name, basePath, clients, search }) {
     const [query, setQuery] = useState(search);
@@ -65,40 +66,40 @@ export default function Index({ name, basePath, clients, search }) {
             </div>
             {formVisible && (
                 <Modal title={editing ? 'Editar cliente' : 'Nuevo cliente'} onClose={() => { if (!form.processing) setFormVisible(false); }}>
-                    <form onSubmit={submit} className="grid gap-4">
+                    <ValidatedForm form={form} onSubmit={submit} className="grid gap-4">
                         <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>
                         <fieldset className="form-section"><legend>Datos del cliente</legend>
                         <div>
                             <label className={formLabelClassName} htmlFor="nit">NIT</label>
-                            <input className={formControlClassName} id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
+                            <ValidatedControl name="Nit" id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
                             {editing && <small className={formHintClassName}>El NIT no se modifica al editar.</small>}
-                            {form.errors.Nit && <p className={formErrorClassName} role="alert">{form.errors.Nit}</p>}
+                            <ValidationError name="Nit" />
                         </div>
                         <div>
                             <label className={formLabelClassName} htmlFor="nombre">Nombre</label>
-                            <input className={formControlClassName} id="nombre" required minLength={3} maxLength={100} value={form.data.Nombre} onChange={(event) => form.setData('Nombre', event.target.value)} />
-                            {form.errors.Nombre && <p className={formErrorClassName} role="alert">{form.errors.Nombre}</p>}
+                            <ValidatedControl name="Nombre" id="nombre" required minLength={3} maxLength={100} value={form.data.Nombre} onChange={(event) => form.setData('Nombre', event.target.value)} />
+                            <ValidationError name="Nombre" />
                         </div>
                         <div>
                             <label className={formLabelClassName} htmlFor="estado">Estado</label>
-                            <select className={formControlClassName} id="estado" required value={form.data.Estado} onChange={(event) => form.setData('Estado', event.target.value)}>
+                            <ValidatedControl as="select" name="Estado" id="estado" required value={form.data.Estado} onChange={(event) => form.setData('Estado', event.target.value)}>
                                 <option value="">Seleccionar estado</option>
                                 <option value="A">Activo</option>
                                 <option value="I">Inactivo</option>
-                            </select>
-                            {form.errors.Estado && <p className={formErrorClassName} role="alert">{form.errors.Estado}</p>}
+                            </ValidatedControl>
+                            <ValidationError name="Estado" />
                         </div>
                         <div>
                             <label className={formLabelClassName} htmlFor="imagen">Ruta de imagen (opcional)</label>
-                            <input className={formControlClassName} id="imagen" maxLength={190} value={form.data.Imagen} onChange={(event) => form.setData('Imagen', event.target.value)} />
-                            {form.errors.Imagen && <p className={formErrorClassName} role="alert">{form.errors.Imagen}</p>}
+                            <ValidatedControl name="Imagen" id="imagen" maxLength={190} value={form.data.Imagen} onChange={(event) => form.setData('Imagen', event.target.value)} />
+                            <ValidationError name="Imagen" />
                         </div>
                         </fieldset>
                         <div className="mt-1 flex flex-wrap justify-end gap-2.5">
                             <button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button>
                             <button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />{form.processing ? 'Guardando…' : 'Guardar'}</button>
                         </div>
-                    </form>
+                    </ValidatedForm>
                 </Modal>
             )}
             <section className="table-card" aria-label="Listado de clientes">

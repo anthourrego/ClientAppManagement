@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import Icon from './Icon';
 import Modal from './Modal';
-import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from './formStyles';
+import ValidatedForm, { ValidatedControl, ValidationError } from './ValidatedForm';
+import { formControlClassName, formHintClassName, formLabelClassName } from './formStyles';
 
 export default function ProfileModal({ user, basePath, flash, onClose }) {
     const [section, setSection] = useState('profile');
@@ -35,7 +36,7 @@ export default function ProfileModal({ user, basePath, flash, onClose }) {
                 <button className={`${section === 'profile' ? 'primary-button' : 'secondary-button'} flex-1 gap-2`} type="button" aria-pressed={section === 'profile'} onClick={() => setSection('profile')}><Icon name="user" className="size-4 shrink-0" />Datos de perfil</button>
                 <button className={`${section === 'password' ? 'primary-button' : 'secondary-button'} flex-1 gap-2`} type="button" aria-pressed={section === 'password'} onClick={() => setSection('password')}><Icon name="lock" className="size-4 shrink-0" />Cambiar contraseña</button>
             </div>
-            {section === 'profile' && <form className="grid gap-4" onSubmit={updateProfile}>
+            {section === 'profile' && <ValidatedForm form={profileForm} className="grid gap-4" onSubmit={updateProfile}>
                 <fieldset className="form-section">
                     <legend>Datos del perfil</legend>
                     <div>
@@ -45,42 +46,43 @@ export default function ProfileModal({ user, basePath, flash, onClose }) {
                     </div>
                     <div>
                         <label className={formLabelClassName} htmlFor="profile-name">Nombre</label>
-                        <input className={formControlClassName} id="profile-name" required minLength={2} maxLength={255} autoComplete="name" value={profileForm.data.name} onChange={(event) => profileForm.setData('name', event.target.value)} />
-                        {profileForm.errors.name && <p className={formErrorClassName} role="alert">{profileForm.errors.name}</p>}
+                        <ValidatedControl name="name" id="profile-name" required minLength={2} maxLength={255} autoComplete="name" value={profileForm.data.name} onChange={(event) => profileForm.setData('name', event.target.value)} />
+                        <ValidationError name="name" />
                     </div>
                     <div>
                         <label className={formLabelClassName} htmlFor="profile-email">Correo electrónico (opcional)</label>
-                        <input className={formControlClassName} id="profile-email" type="email" autoComplete="email" maxLength={255} value={profileForm.data.email} onChange={(event) => profileForm.setData('email', event.target.value)} />
-                        {profileForm.errors.email && <p className={formErrorClassName} role="alert">{profileForm.errors.email}</p>}
+                        <ValidatedControl name="email" id="profile-email" type="email" autoComplete="email" maxLength={255} value={profileForm.data.email} onChange={(event) => profileForm.setData('email', event.target.value)} />
+                        <ValidationError name="email" />
                     </div>
                 </fieldset>
                 <div className="flex justify-end">
                     <button className="primary-button gap-2" type="submit" disabled={profileForm.processing}><Icon name="save" className="size-4 shrink-0" />Guardar cambios</button>
                 </div>
-            </form>}
-            {section === 'password' && <form className="grid gap-4" onSubmit={updatePassword}>
+            </ValidatedForm>}
+            {section === 'password' && <ValidatedForm form={passwordForm} className="grid gap-4" onSubmit={updatePassword}>
                 <fieldset className="form-section">
                     <legend>Cambiar contraseña</legend>
                     <div>
                         <label className={formLabelClassName} htmlFor="current_password">Contraseña actual</label>
-                        <input className={formControlClassName} id="current_password" type="password" autoComplete="current-password" required value={passwordForm.data.current_password} onChange={(event) => passwordForm.setData('current_password', event.target.value)} />
-                        {passwordForm.errors.current_password && <p className={formErrorClassName} role="alert">{passwordForm.errors.current_password}</p>}
+                        <ValidatedControl name="current_password" id="current_password" type="password" autoComplete="current-password" required value={passwordForm.data.current_password} onChange={(event) => passwordForm.setData('current_password', event.target.value)} />
+                        <ValidationError name="current_password" />
                     </div>
                     <div>
                         <label className={formLabelClassName} htmlFor="clave">Nueva contraseña</label>
-                        <input className={formControlClassName} id="clave" type="password" autoComplete="new-password" required minLength={12} value={passwordForm.data.clave} onChange={(event) => passwordForm.setData('clave', event.target.value)} />
+                        <ValidatedControl name="clave" id="clave" type="password" autoComplete="new-password" required minLength={12} value={passwordForm.data.clave} onChange={(event) => passwordForm.setData('clave', event.target.value)} />
                         <small className={formHintClassName}>Debe tener al menos 12 caracteres y no superar 72 bytes.</small>
-                        {passwordForm.errors.clave && <p className={formErrorClassName} role="alert">{passwordForm.errors.clave}</p>}
+                        <ValidationError name="clave" />
                     </div>
                     <div>
                         <label className={formLabelClassName} htmlFor="clave_confirmation">Confirmar nueva contraseña</label>
-                        <input className={formControlClassName} id="clave_confirmation" type="password" autoComplete="new-password" required minLength={12} value={passwordForm.data.clave_confirmation} onChange={(event) => passwordForm.setData('clave_confirmation', event.target.value)} />
+                        <ValidatedControl name="clave_confirmation" id="clave_confirmation" type="password" autoComplete="new-password" required minLength={12} value={passwordForm.data.clave_confirmation} onChange={(event) => passwordForm.setData('clave_confirmation', event.target.value)} />
+                        <ValidationError name="clave_confirmation" />
                     </div>
                 </fieldset>
                 <div className="flex justify-end">
                     <button className="primary-button gap-2" type="submit" disabled={passwordForm.processing}><Icon name="lock" className="size-4 shrink-0" />Actualizar contraseña</button>
                 </div>
-            </form>}
+            </ValidatedForm>}
         </div>
     </Modal>;
 }
