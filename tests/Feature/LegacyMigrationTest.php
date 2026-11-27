@@ -58,6 +58,24 @@ class LegacyMigrationTest extends TestCase
         $this->assertFalse(Schema::hasColumn('users', 'is_actived'));
     }
 
+    public function test_email_migration_preserves_existing_users_and_accepts_email_addresses(): void
+    {
+        $usersMigration = require database_path('migrations/2026_11_26_194130_create_users_and_password_reset_tokens_tables.php');
+        $usersMigration->up();
+        DB::table('users')->insert([
+            ['usuario' => 'primero', 'clave' => 'hash1', 'estado' => 'A', 'name' => 'Primero'],
+            ['usuario' => 'segundo', 'clave' => 'hash2', 'estado' => 'A', 'name' => 'Segundo'],
+        ]);
+        $migration = require database_path('migrations/2026_11_27_150932_add_email_to_users_table.php');
+
+        $migration->up();
+
+        $this->assertDatabaseHas('users', ['usuario' => 'primero', 'clave' => 'hash1', 'email' => null]);
+        $this->assertDatabaseHas('users', ['usuario' => 'segundo', 'clave' => 'hash2', 'email' => null]);
+        DB::table('users')->where('usuario', 'primero')->update(['email' => 'primero@example.com']);
+        $this->assertDatabaseHas('users', ['usuario' => 'primero', 'email' => 'primero@example.com']);
+    }
+
     public function test_standard_tables_support_laravel_database_services_and_panel_authentication(): void
     {
         foreach ([

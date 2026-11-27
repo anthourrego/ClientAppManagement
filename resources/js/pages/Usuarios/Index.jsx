@@ -8,7 +8,7 @@ import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
-const initial = { usuario: '', name: '', estado: 'A', clave: '', clave_confirmation: '' };
+const initial = { usuario: '', name: '', email: '', estado: 'A', clave: '', clave_confirmation: '' };
 
 export default function Index({ name, basePath, users, currentId }) {
     const [editing, setEditing] = useState(null);
@@ -21,7 +21,7 @@ export default function Index({ name, basePath, users, currentId }) {
     function open(user = null) {
         setEditing(user);
         form.clearErrors();
-        form.setData({ usuario: user?.usuario ?? '', name: user?.name ?? '', estado: user?.estado ?? 'A', clave: '', clave_confirmation: '' });
+        form.setData({ usuario: user?.usuario ?? '', name: user?.name ?? '', email: user?.email ?? '', estado: user?.estado ?? 'A', clave: '', clave_confirmation: '' });
         setVisible(true);
     }
 
@@ -52,6 +52,7 @@ export default function Index({ name, basePath, users, currentId }) {
             <fieldset className="form-section"><legend>Datos del usuario</legend>
             <div><label className={formLabelClassName} htmlFor="usuario">Usuario</label><input className={formControlClassName} id="usuario" required minLength={3} maxLength={15} readOnly={!!editing} value={form.data.usuario} onChange={(e) => form.setData('usuario', e.target.value)} />{form.errors.usuario && <p className={formErrorClassName} role="alert">{form.errors.usuario}</p>}</div>
             <div><label className={formLabelClassName} htmlFor="name">Nombre</label><input className={formControlClassName} id="name" required minLength={2} maxLength={255} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />{form.errors.name && <p className={formErrorClassName} role="alert">{form.errors.name}</p>}</div>
+            <div><label className={formLabelClassName} htmlFor="user-email">Correo electrónico (opcional)</label><input className={formControlClassName} id="user-email" type="email" autoComplete="email" maxLength={255} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} />{form.errors.email && <p className={formErrorClassName} role="alert">{form.errors.email}</p>}</div>
             <div><label className={formLabelClassName} htmlFor="estado">Estado</label><select className={formControlClassName} id="estado" value={form.data.estado} onChange={(e) => form.setData('estado', e.target.value)} required><option value="A">Activo</option><option value="I">Inactivo</option></select>{form.errors.estado && <p className={formErrorClassName} role="alert">{form.errors.estado}</p>}</div>
             </fieldset>
             <fieldset className="form-section"><legend>Contraseña</legend>

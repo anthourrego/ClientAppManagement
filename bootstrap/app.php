@@ -14,10 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [HandleInertiaRequests::class]);
-        $middleware->trimStrings(except: ['clave', 'clave_confirmation', 'Clave', 'ClaveAPI']);
+        $middleware->trimStrings(except: ['clave', 'clave_confirmation', 'current_password', 'Clave', 'ClaveAPI']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['clave', 'clave_confirmation', 'Clave', 'ClaveAPI']);
+        $exceptions->dontFlash(['clave', 'clave_confirmation', 'current_password', 'Clave', 'ClaveAPI']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

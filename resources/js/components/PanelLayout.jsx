@@ -1,8 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
-import { notifySuccess } from '../lib/notify';
+import ProfileModal from './ProfileModal';
 import ThemeToggle from './ThemeToggle';
+import { notifySuccess } from '../lib/notify';
 
 const sections = [
     { key: 'inicio', label: 'Resumen', path: '/', icon: 'home' },
@@ -15,9 +16,10 @@ const sections = [
 ];
 
 export default function PanelLayout({ name, basePath, current, children }) {
-    const { errors, flash } = usePage().props;
+    const { auth, errors, flash } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
     const [userOpen, setUserOpen] = useState(false);
+    const [profileOpen, setProfileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(() => {
         try {
             return localStorage.getItem('gestion.sidebar.collapsed') === '1';
@@ -75,6 +77,7 @@ export default function PanelLayout({ name, basePath, current, children }) {
                     <button className="user-avatar" type="button" aria-label="Menú de usuario" aria-expanded={userOpen} aria-controls="user-menu" onClick={() => setUserOpen(!userOpen)}>{Array.from(name?.trim() || 'U')[0].toLocaleUpperCase()}</button>
                     {userOpen && <div className="user-dropdown" id="user-menu">
                         <div className="user-name">{name}</div>
+                        <button className="profile-action" type="button" onClick={() => { setUserOpen(false); setProfileOpen(true); }}><Icon name="user" className="size-4" />Mi perfil</button>
                         <button type="button" onClick={() => router.post(`${basePath}/logout`)}><Icon name="logout" className="size-4" />Cerrar sesión</button>
                     </div>}
                 </div>
@@ -98,5 +101,6 @@ export default function PanelLayout({ name, basePath, current, children }) {
                 </main>
             </div>
         </div>
+        {profileOpen && <ProfileModal user={auth.user} basePath={basePath} onClose={() => setProfileOpen(false)} />}
     </div>;
 }

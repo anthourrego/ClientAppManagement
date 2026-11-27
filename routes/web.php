@@ -4,6 +4,7 @@ use App\Http\Controllers\AsignacionController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\UsuarioPanelController;
@@ -17,6 +18,8 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', EnsureActiveUser::class])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::patch('/perfil', [PerfilController::class, 'update'])->name('perfil.update');
+    Route::put('/perfil/password', [PerfilController::class, 'updatePassword'])->name('perfil.password.update');
     Route::get('/clientes', [ClienteController::class, 'index'])->name('clientes.index');
     Route::post('/clientes', [ClienteController::class, 'store'])->name('clientes.store');
     Route::patch('/clientes/{id}', [ClienteController::class, 'update'])->whereNumber('id')->name('clientes.update');

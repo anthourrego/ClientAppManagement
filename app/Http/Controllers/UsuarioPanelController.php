@@ -19,11 +19,12 @@ class UsuarioPanelController extends Controller
         return Inertia::render('Usuarios/Index', [
             'name' => $request->user()->name,
             'currentId' => $request->user()->id,
-            'users' => User::query()->select('id', 'username', 'name', 'is_actived', 'last_login_at')->orderBy('username')->paginate(15)
+            'users' => User::query()->select('id', 'username', 'name', 'email', 'is_actived', 'last_login_at')->orderBy('username')->paginate(15)
                 ->through(fn (User $user): array => [
                     'id' => $user->id,
                     'usuario' => $user->username,
                     'name' => $user->name,
+                    'email' => $user->email,
                     'estado' => $user->is_actived ? 'A' : 'I',
                     'ultimo_login' => $user->last_login_at,
                 ]),
@@ -35,12 +36,14 @@ class UsuarioPanelController extends Controller
         $data = $request->validate([
             'usuario' => ['required', 'string', 'min:3', 'max:15', 'regex:/\A[A-Za-z0-9_.-]+\z/D', Rule::unique('users', 'username')],
             'name' => ['required', 'string', 'min:2', 'max:255'],
+            'email' => ['nullable', 'string', 'email', 'max:255'],
             'estado' => ['required', 'string', Rule::in(['A', 'I'])],
             'clave' => $this->passwordRules(true),
         ], $this->messages());
         $user = new User;
         $user->username = $data['usuario'];
         $user->name = $data['name'];
+        $user->email = $data['email'] ?? null;
         $user->is_actived = $data['estado'] === 'A';
         $user->password = password_hash($data['clave'], PASSWORD_DEFAULT);
         $user->save();
@@ -52,6 +55,7 @@ class UsuarioPanelController extends Controller
     {
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
+            'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
             'estado' => ['required', 'string', Rule::in(['A', 'I'])],
             'clave' => $this->passwordRules(false),
         ], $this->messages());
@@ -63,6 +67,9 @@ class UsuarioPanelController extends Controller
             }
             if (array_key_exists('name', $data)) {
                 $user->name = $data['name'];
+            }
+            if (array_key_exists('email', $data)) {
+                $user->email = $data['email'];
             }
             $user->is_actived = $data['estado'] === 'A';
             if (isset($data['clave']) && $data['clave'] !== '') {
@@ -115,6 +122,7 @@ class UsuarioPanelController extends Controller
             'max' => 'El campo :attribute no puede superar :max caracteres.',
             'usuario.regex' => 'El usuario solo admite letras ASCII, números, punto, guion y guion bajo.',
             'usuario.unique' => 'El usuario ya existe.',
+            'email.email' => 'Ingresa un correo electrónico válido.',
             'in' => 'El estado no es válido.',
             'confirmed' => 'La confirmación de contraseña no coincide.',
         ];

@@ -22,6 +22,7 @@ class PanelAuthenticationTest extends TestCase
             $table->text('password');
             $table->boolean('is_actived');
             $table->string('name');
+            $table->string('email')->nullable();
             $table->dateTime('last_login_at')->nullable();
             $table->timestamps();
         });
@@ -124,6 +125,8 @@ class PanelAuthenticationTest extends TestCase
         $migration->up();
         $translateMigration = require database_path('migrations/2026_11_26_200531_translate_panel_user_columns.php');
         $translateMigration->up();
+        $emailMigration = require database_path('migrations/2026_11_27_150932_add_email_to_users_table.php');
+        $emailMigration->up();
 
         foreach ($records as $record) {
             $this->assertDatabaseHas('Segur', $record);
@@ -199,16 +202,127 @@ class PanelAuthenticationTest extends TestCase
         $response->assertSessionMissing('_old_input.clave_confirmation');
     }
 
+    public function test_authenticated_user_can_edit_only_their_own_profile(): void
+    {
+        $user = $this->user();
+        $other = User::factory()->create(['username' => 'otro', 'name' => 'Otra persona']);
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('auth.user.username', 'admin')
+            ->where('auth.user.name', 'Administrador')
+        );
+        $this->from('/')->patch('/perfil', [
+            'username' => 'admin_nuevo',
+            'name' => 'Nombre actualizado',
+            'id' => $other->id,
+            'is_actived' => false,
+        ])->assertRedirect('/');
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'username' => 'admin_nuevo', 'name' => 'Nombre actualizado', 'is_actived' => true]);
+        $this->assertDatabaseHas('users', ['id' => $other->id, 'username' => 'otro', 'name' => 'Otra persona', 'is_actived' => true]);
+        $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('auth.user.username', 'admin_nuevo')
+            ->where('auth.user.name', 'Nombre actualizado')
+        );
+    }
+
+    public function test_authenticated_user_can_change_password_without_losing_their_session(): void
+    {
+        $user = $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->from('/')->put('/perfil/password', [
+            'current_password' => 'clave de prueba',
+            'clave' => 'una nueva clave segura',
+            'clave_confirmation' => 'una nueva clave segura',
+        ])->assertRedirect('/');
+
+        $this->assertTrue(password_verify('una nueva clave segura', $user->fresh()->password));
+        $this->get('/')->assertOk();
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_authenticated_user_must_provide_their_current_password_and_secrets_are_not_flashed(): void
+    {
+        $user = $this->user();
+        $passwordHash = $user->password;
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->from('/')->put('/perfil/password', [
+            'current_password' => 'incorrecta',
+            'clave' => 'una nueva clave segura',
+            'clave_confirmation' => 'una nueva clave segura',
+        ])->assertSessionHasErrors(['current_password' => 'La contraseña actual no es correcta.'])
+            ->assertSessionMissing('_old_input.current_password')
+            ->assertSessionMissing('_old_input.clave')
+            ->assertSessionMissing('_old_input.clave_confirmation');
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'password' => $passwordHash]);
+    }
+
+    public function test_user_can_update_and_clear_their_profile_email(): void
+    {
+        $user = $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->from('/')->patch('/perfil', ['username' => 'admin', 'name' => 'Administrador', 'email' => 'admin@example.com'])->assertRedirect('/');
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => 'admin@example.com']);
+        $this->get('/')->assertInertia(fn ($page) => $page->where('auth.user.email', 'admin@example.com'));
+
+        $this->from('/')->patch('/perfil', ['username' => 'admin', 'name' => 'Administrador', 'email' => ''])->assertRedirect('/');
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => null]);
+    }
+
+    public function test_admin_can_create_update_and_clear_user_email(): void
+    {
+        $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->post('/usuarios', [
+            'usuario' => 'nuevo', 'name' => 'Otro usuario', 'email' => 'nuevo@example.com',
+            'estado' => 'A', 'clave' => 'contraseña segura', 'clave_confirmation' => 'contraseña segura',
+        ])->assertRedirect('/usuarios');
+        $user = User::query()->where('username', 'nuevo')->firstOrFail();
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => 'nuevo@example.com']);
+        $this->get('/usuarios')->assertInertia(fn ($page) => $page->where('users.data.1.email', 'nuevo@example.com'));
+
+        $this->patch('/usuarios/'.$user->id, ['estado' => 'A', 'email' => 'cambiado@example.com'])->assertRedirect('/usuarios');
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => 'cambiado@example.com']);
+        $this->patch('/usuarios/'.$user->id, ['estado' => 'A', 'email' => ''])->assertRedirect('/usuarios');
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => null]);
+    }
+
+    public function test_profile_and_user_forms_reject_invalid_emails(): void
+    {
+        $user = $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->from('/')->patch('/perfil', ['username' => 'admin', 'name' => 'Administrador', 'email' => 'no-valido'])
+            ->assertSessionHasErrors(['email' => 'Ingresa un correo electrónico válido.']);
+        $this->post('/usuarios', [
+            'usuario' => 'nuevo', 'name' => 'Otro usuario', 'email' => 'no-valido',
+            'estado' => 'A', 'clave' => 'contraseña segura', 'clave_confirmation' => 'contraseña segura',
+        ])->assertSessionHasErrors(['email' => 'Ingresa un correo electrónico válido.']);
+        $this->patch('/usuarios/'.$user->id, ['estado' => 'A', 'email' => 'no-valido'])
+            ->assertSessionHasErrors(['email' => 'Ingresa un correo electrónico válido.']);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => null]);
+        $this->assertDatabaseMissing('users', ['username' => 'nuevo']);
+    }
+
     public function test_user_can_be_deactivated_without_changing_other_details(): void
     {
         $this->user();
         $other = User::factory()->create(['name' => 'Otro administrador']);
+        $other->email = 'otro@example.com';
+        $other->save();
         $password = $other->password;
         $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
 
         $this->patch('/usuarios/'.$other->id, ['estado' => 'I'])->assertRedirect('/usuarios');
 
-        $this->assertDatabaseHas('users', ['id' => $other->id, 'name' => 'Otro administrador', 'password' => $password, 'is_actived' => false]);
+        $this->assertDatabaseHas('users', ['id' => $other->id, 'name' => 'Otro administrador', 'email' => 'otro@example.com', 'password' => $password, 'is_actived' => false]);
     }
 
     public function test_quick_deactivation_cannot_disable_the_last_active_user(): void
