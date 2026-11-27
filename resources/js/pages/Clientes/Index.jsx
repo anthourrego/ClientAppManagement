@@ -71,8 +71,8 @@ export default function Index({ name, basePath, clients, search }) {
                         <fieldset className="form-section"><legend>Datos del cliente</legend>
                         <div>
                             <label className={formLabelClassName} htmlFor="nit">NIT</label>
-                            <ValidatedControl name="Nit" id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
-                            {editing && <small className={formHintClassName}>El NIT no se modifica al editar.</small>}
+                            <ValidatedControl name="Nit" id="nit" className={`${formControlClassName}${editing ? ' read-only:cursor-not-allowed read-only:bg-[var(--control-hover)]' : ''}`} aria-describedby={editing ? 'nit-no-editable' : undefined} required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
+                            {editing && <small id="nit-no-editable" className={formHintClassName}>El NIT no se puede modificar después de crear el cliente.</small>}
                             <ValidationError name="Nit" />
                         </div>
                         <div>

@@ -102,6 +102,110 @@ class CatalogosAsignacionesTest extends TestCase
         $this->get('/modulos')->assertOk()->assertInertia(fn ($page) => $page->component('Catalogos/Index')->has('items.data', 1));
     }
 
+    public function test_applications_show_counts_of_all_their_modules(): void
+    {
+        $this->login();
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP3', 'Nombre' => 'Tres', 'Estado' => 'I'],
+        ]);
+        DB::table('Modulo')->insert([
+            ['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Activo', 'Estado' => 'A'],
+            ['ModuloId' => 'MOD2', 'AplicativoId' => 'APP1', 'Nombre' => 'Inactivo', 'Estado' => 'I'],
+            ['ModuloId' => 'MOD3', 'AplicativoId' => 'APP2', 'Nombre' => 'Otro', 'Estado' => 'A'],
+        ]);
+
+        $this->get('/aplicativos')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('items.data.0.AplicativoId', 'APP2')->where('items.data.0.ModulosCount', 1)
+            ->where('items.data.1.AplicativoId', 'APP3')->where('items.data.1.ModulosCount', 0)
+            ->where('items.data.2.AplicativoId', 'APP1')->where('items.data.2.ModulosCount', 2));
+    }
+
+    public function test_modules_can_be_filtered_by_application_across_pages(): void
+    {
+        $this->login();
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'I'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+            ['AplicativoId' => 'EMPTY', 'Nombre' => 'Sin módulos', 'Estado' => 'A'],
+        ]);
+        for ($i = 1; $i <= 16; $i++) {
+            DB::table('Modulo')->insert(['ModuloId' => sprintf('MOD%02d', $i), 'AplicativoId' => 'APP1', 'Nombre' => sprintf('Módulo %02d', $i), 'Estado' => $i === 16 ? 'I' : 'A']);
+        }
+        DB::table('Modulo')->insert(['ModuloId' => 'OTHER', 'AplicativoId' => 'APP2', 'Nombre' => 'Otro', 'Estado' => 'A']);
+
+        $this->get('/modulos?aplicativo=APP1')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('items.next_page_url', fn ($url) => str_contains($url, 'aplicativo=APP1') && str_contains($url, 'page=2')));
+        $this->get('/modulos?aplicativo=APP1&page=2')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('aplicativoFiltrado.AplicativoId', 'APP1')
+            ->where('aplicativoFiltrado.Estado', 'I')
+            ->where('items.total', 16)->where('items.current_page', 2)
+            ->has('items.data', 1)->where('items.data.0.ModuloId', 'MOD16')->where('items.data.0.Estado', 'I'));
+        $this->get('/modulos?aplicativo=EMPTY')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('items.total', 0)->has('items.data', 0));
+        $this->get('/modulos')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('aplicativoFiltrado', null)->where('items.total', 17));
+    }
+
+    public function test_invalid_application_filter_is_rejected_before_a_catalog_mutation(): void
+    {
+        $this->login();
+
+        $this->get('/modulos?aplicativo=MISSING')->assertNotFound();
+        $this->get('/modulos?aplicativo[]=APP1')->assertNotFound();
+        $this->post('/modulos?aplicativo=MISSING', ['ModuloId' => 'MOD1', 'AplicativoId' => 'MISSING', 'Nombre' => 'Ventas', 'Estado' => 'A'])->assertNotFound();
+        $this->assertDatabaseCount('Modulo', 0);
+    }
+
+    public function test_application_origin_is_preserved_in_filtered_module_navigation(): void
+    {
+        $this->login();
+        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
+        for ($i = 1; $i <= 16; $i++) {
+            DB::table('Modulo')->insert(['ModuloId' => sprintf('MOD%02d', $i), 'AplicativoId' => 'APP1', 'Nombre' => sprintf('Módulo %02d', $i), 'Estado' => 'A']);
+        }
+
+        $this->get('/modulos?aplicativo=APP1&origen=aplicativos')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('desdeAplicativos', true)
+            ->where('items.next_page_url', fn ($url) => str_contains($url, 'origen=aplicativos') && str_contains($url, 'page=2')));
+        $this->get('/modulos?aplicativo=APP1')->assertOk()->assertInertia(fn ($page) => $page->where('desdeAplicativos', false));
+        $this->get('/modulos?origen=aplicativos')->assertOk()->assertInertia(fn ($page) => $page->where('desdeAplicativos', false));
+        $this->post('/modulos?aplicativo=APP1&origen=aplicativos', ['ModuloId' => 'NEW', 'AplicativoId' => 'APP1', 'Nombre' => 'Nuevo', 'Estado' => 'A'])
+            ->assertRedirect('/modulos?aplicativo=APP1&origen=aplicativos');
+        $this->patch('/modulos/1?aplicativo=APP1&origen=aplicativos', ['AplicativoId' => 'APP1', 'Nombre' => 'Actualizado', 'Estado' => 'A'])
+            ->assertRedirect('/modulos?aplicativo=APP1&origen=aplicativos');
+        $this->delete('/modulos/1?aplicativo=APP1&origen=aplicativos')
+            ->assertRedirect('/modulos?aplicativo=APP1&origen=aplicativos');
+    }
+
+    public function test_module_management_preserves_the_application_filter(): void
+    {
+        $this->login();
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP3', 'Nombre' => 'Inactivo', 'Estado' => 'I'],
+        ]);
+
+        $this->post('/modulos?aplicativo=APP1', ['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Ventas', 'Estado' => 'A'])
+            ->assertRedirect('/modulos?aplicativo=APP1');
+        $this->assertDatabaseHas('Modulo', ['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1']);
+
+        $this->post('/modulos?aplicativo=APP3', ['ModuloId' => 'MOD2', 'AplicativoId' => 'APP3', 'Nombre' => 'Compras', 'Estado' => 'A'])
+            ->assertSessionHasErrors('AplicativoId');
+        $this->assertDatabaseMissing('Modulo', ['ModuloId' => 'MOD2']);
+        $this->patch('/modulos/1?aplicativo=APP1', ['AplicativoId' => 'APP3', 'Nombre' => 'Ventas', 'Estado' => 'A'])
+            ->assertSessionHasErrors('AplicativoId');
+        $this->patch('/modulos/1?aplicativo=APP1', ['AplicativoId' => 'APP2', 'Nombre' => 'Ventas', 'Estado' => 'A'])
+            ->assertRedirect('/modulos?aplicativo=APP1');
+        $this->assertDatabaseHas('Modulo', ['ModuloId' => 'MOD1', 'AplicativoId' => 'APP2']);
+        $this->get('/modulos?aplicativo=APP1')->assertOk()->assertInertia(fn ($page) => $page->where('items.total', 0));
+
+        $this->delete('/modulos/1?aplicativo=APP1')->assertRedirect('/modulos?aplicativo=APP1');
+        $this->assertDatabaseMissing('Modulo', ['ModuloId' => 'MOD1']);
+    }
+
     public function test_assignment_secrets_are_hidden_preserved_and_module_matches_app(): void
     {
         $this->login();
