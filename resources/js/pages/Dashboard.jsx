@@ -1,13 +1,13 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import PanelLayout from '../components/PanelLayout';
 import Icon from '../components/Icon';
 
 export default function Dashboard({ name, counts, basePath }) {
     const cards = [
-        ['Clientes', counts.clientes, 'users', 'lime'],
-        ['Aplicativos', counts.aplicativos, 'folder', 'gray'],
-        ['Módulos', counts.modulos, 'modules', 'olive'],
-        ['Asignaciones', counts.asignaciones, 'link', 'leaf'],
+        ['Clientes', counts.clientes, 'users', 'lime', '/clientes'],
+        ['Aplicativos', counts.aplicativos, 'folder', 'gray', '/aplicativos'],
+        ['Módulos', counts.modulos, 'modules', 'olive', '/modulos'],
+        ['Asignaciones', counts.asignaciones, 'link', 'leaf', '/asignaciones'],
     ];
 
     return (
@@ -19,7 +19,7 @@ export default function Dashboard({ name, counts, basePath }) {
                     <p>Resumen general de clientes y aplicativos.</p>
                 </section>
                 <section className="cards" aria-label="Resumen">
-                    {cards.map(([label, count, icon, tone]) => <article className="stat" key={label}><span className={`stat-icon ${tone}`}><Icon name={icon} className="size-6" /></span><div><strong>{count}</strong><h2>{label}</h2></div></article>)}
+                    {cards.map(([label, count, icon, tone, path]) => <Link className="stat" href={`${basePath}${path}`} key={label}><span className={`stat-icon ${tone}`}><Icon name={icon} className="size-6" /></span><div><strong>{count}</strong><h2>{label}</h2></div></Link>)}
                 </section>
         </PanelLayout>
     );

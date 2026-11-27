@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import PanelLayout from '../../components/PanelLayout';
 import DeleteButton from '../../components/DeleteButton';
+import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
@@ -41,6 +42,11 @@ export default function Index({ name, basePath, clients, search, flash }) {
         router.get(`${basePath}/clientes`, { q: search, page }, { preserveState: true });
     }
 
+    function clearSearch() {
+        setQuery('');
+        router.get(`${basePath}/clientes`, {}, { preserveState: true });
+    }
+
     return (
         <PanelLayout name={name} basePath={basePath} current="clientes">
             <Head title="Clientes" />
@@ -61,6 +67,8 @@ export default function Index({ name, basePath, clients, search, flash }) {
             {formVisible && (
                 <Modal title={editing ? 'Editar cliente' : 'Nuevo cliente'} onClose={() => { if (!form.processing) setFormVisible(false); }}>
                     <form onSubmit={submit} className="grid gap-4">
+                        <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>
+                        <fieldset className="form-section"><legend>Datos del cliente</legend>
                         <div>
                             <label className={formLabelClassName} htmlFor="nit">NIT</label>
                             <input className={formControlClassName} id="nit" required={!editing} minLength={editing ? undefined : 5} maxLength={15} readOnly={!!editing} value={form.data.Nit} onChange={(event) => form.setData('Nit', event.target.value)} />
@@ -86,6 +94,7 @@ export default function Index({ name, basePath, clients, search, flash }) {
                             <input className={formControlClassName} id="imagen" maxLength={190} value={form.data.Imagen} onChange={(event) => form.setData('Imagen', event.target.value)} />
                             {form.errors.Imagen && <p className={formErrorClassName} role="alert">{form.errors.Imagen}</p>}
                         </div>
+                        </fieldset>
                         <div className="mt-1 flex flex-wrap justify-end gap-2.5">
                             <button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => setFormVisible(false)}><Icon name="close" className="size-4 shrink-0" />Cancelar</button>
                             <button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />{form.processing ? 'Guardando…' : 'Guardar'}</button>
@@ -95,21 +104,25 @@ export default function Index({ name, basePath, clients, search, flash }) {
             )}
             <section className="table-card" aria-label="Listado de clientes">
                 <div className="table-scroll">
-                    <table>
+                    <table className="responsive-table">
                         <thead><tr><th>NIT</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead>
                         <tbody>
                             {clients.data.map((client) => (
                                 <tr key={client.ClienteId}>
-                                    <td>{client.Nit || '—'}</td>
-                                    <td>{client.Nombre || '—'}</td>
-                                    <td><StatusBadge status={client.Estado} /></td>
-                                    <td><div className="table-actions"><button aria-label="Editar cliente" title="Editar" className="secondary-button table-action" type="button" onClick={() => openForm(client)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></div></td>
+                                    <td data-label="NIT">{client.Nit || '—'}</td>
+                                    <td data-label="Nombre">{client.Nombre || '—'}</td>
+                                    <td data-label="Estado"><StatusBadge status={client.Estado} /></td>
+                                    <td data-label="Acciones"><div className="table-actions"><button aria-label="Editar cliente" title="Editar" className="secondary-button table-action" type="button" onClick={() => openForm(client)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></div></td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
-                {clients.data.length === 0 && <p className="empty-state">No se encontraron clientes.</p>}
+                {clients.data.length === 0 && (clients.total > 0
+                    ? <EmptyState message="No hay clientes en esta página." />
+                    : search
+                        ? <EmptyState message="No se encontraron clientes para esta búsqueda." actionLabel="Limpiar búsqueda" onAction={clearSearch} />
+                        : <EmptyState message="Aún no hay clientes registrados." actionLabel="Crear primer cliente" onAction={() => openForm()} />)}
                 <div className="pagination">
                     <span>{clients.total} clientes · Página {clients.current_page} de {clients.last_page}</span>
                     <div>

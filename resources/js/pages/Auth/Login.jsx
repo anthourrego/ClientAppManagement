@@ -26,20 +26,20 @@ export default function Login({ basePath }) {
                     <p>Ingresa con tu cuenta para continuar.</p>
                 </div>
                 <form className="mt-8 grid gap-2" onSubmit={submit}>
-                    <label className={formLabelClassName} htmlFor="usuario">Nombre de usuario</label>
+                    <label className={formLabelClassName} htmlFor="usuario">Nombre de usuario <span aria-hidden="true" className="text-[var(--form-error)]">*</span></label>
                     <div className="relative flex items-center">
                         <Icon name="user" className="pointer-events-none absolute left-4 size-5 text-[var(--muted)]" />
                         <input className={`${formControlClassName} pl-12`} id="usuario" autoComplete="username" autoCapitalize="none" value={form.data.usuario} onChange={(e) => form.setData('usuario', e.target.value)} required maxLength={15} />
                     </div>
                     {form.errors.usuario && <p className={formErrorClassName} role="alert">{form.errors.usuario}</p>}
-                    <label className={`${formLabelClassName} mt-3`} htmlFor="clave">Contraseña</label>
+                    <label className={`${formLabelClassName} mt-3`} htmlFor="clave">Contraseña <span aria-hidden="true" className="text-[var(--form-error)]">*</span></label>
                     <div className="relative flex items-center">
                         <Icon name="lock" className="pointer-events-none absolute left-4 size-5 text-[var(--muted)]" />
                         <input className={`${formControlClassName} pl-12 pr-12`} id="clave" type={visible ? 'text' : 'password'} autoComplete="current-password" value={form.data.clave} onChange={(e) => form.setData('clave', e.target.value)} required />
                         <button className="absolute right-1 grid size-10 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--control-hover)]" type="button" aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setVisible(!visible)}><Icon name={visible ? 'eyeOff' : 'eye'} /></button>
                     </div>
                     {form.errors.clave && <p className={formErrorClassName} role="alert">{form.errors.clave}</p>}
-                    <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-prosof-lime px-4 py-3 font-bold text-[#262626] enabled:hover:bg-prosof-leaf" disabled={form.processing} type="submit"><Icon name="login" />{form.processing ? 'Ingresando…' : 'Iniciar sesión'}</button>
+                    <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-prosof-button px-4 py-3 font-bold text-white enabled:hover:bg-prosof-button-hover" disabled={form.processing} type="submit"><Icon name="login" />{form.processing ? 'Ingresando…' : 'Iniciar sesión'}</button>
                 </form>
             </section>
         </main>
