@@ -13,6 +13,7 @@
         "laravel-best-practices",
         "testing-best-practices",
         "inertia-react-development",
-        "tailwindcss-development"
+        "tailwindcss-development",
+        "prosof-brand-guidelines"
     ]
 }
