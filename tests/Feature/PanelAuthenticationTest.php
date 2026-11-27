@@ -213,18 +213,28 @@ class PanelAuthenticationTest extends TestCase
             ->where('auth.user.name', 'Administrador')
         );
         $this->from('/')->patch('/perfil', [
-            'username' => 'admin_nuevo',
             'name' => 'Nombre actualizado',
             'id' => $other->id,
             'is_actived' => false,
         ])->assertRedirect('/');
 
-        $this->assertDatabaseHas('users', ['id' => $user->id, 'username' => 'admin_nuevo', 'name' => 'Nombre actualizado', 'is_actived' => true]);
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'username' => 'admin', 'name' => 'Nombre actualizado', 'is_actived' => true]);
         $this->assertDatabaseHas('users', ['id' => $other->id, 'username' => 'otro', 'name' => 'Otra persona', 'is_actived' => true]);
         $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('auth.user.username', 'admin_nuevo')
+            ->where('auth.user.username', 'admin')
             ->where('auth.user.name', 'Nombre actualizado')
         );
+    }
+
+    public function test_profile_rejects_username_changes(): void
+    {
+        $user = $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba']);
+
+        $this->from('/')->patch('/perfil', ['username' => 'admin_nuevo', 'name' => 'Nombre actualizado'])
+            ->assertSessionHasErrors(['username' => 'El nombre de usuario no se puede modificar.']);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'username' => 'admin', 'name' => 'Administrador']);
     }
 
     public function test_authenticated_user_can_change_password_without_losing_their_session(): void

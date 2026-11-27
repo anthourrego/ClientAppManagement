@@ -6,7 +6,7 @@ import { formControlClassName, formErrorClassName, formHintClassName, formLabelC
 
 export default function ProfileModal({ user, basePath, flash, onClose }) {
     const [section, setSection] = useState('profile');
-    const profileForm = useForm({ username: user.username, name: user.name, email: user.email ?? '' });
+    const profileForm = useForm({ name: user.name, email: user.email ?? '' });
     const passwordForm = useForm({ current_password: '', clave: '', clave_confirmation: '' });
 
     function updateProfile(event) {
@@ -40,8 +40,8 @@ export default function ProfileModal({ user, basePath, flash, onClose }) {
                     <legend>Datos del perfil</legend>
                     <div>
                         <label className={formLabelClassName} htmlFor="username">Usuario</label>
-                        <input className={formControlClassName} id="username" required minLength={3} maxLength={15} autoComplete="username" value={profileForm.data.username} onChange={(event) => profileForm.setData('username', event.target.value)} />
-                        {profileForm.errors.username && <p className={formErrorClassName} role="alert">{profileForm.errors.username}</p>}
+                        <input className={formControlClassName} id="username" autoComplete="username" value={user.username} readOnly />
+                        <small className={formHintClassName}>El nombre de usuario no se puede modificar.</small>
                     </div>
                     <div>
                         <label className={formLabelClassName} htmlFor="profile-name">Nombre</label>

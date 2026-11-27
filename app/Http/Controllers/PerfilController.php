@@ -13,19 +13,17 @@ class PerfilController extends Controller
     {
         $user = $request->user();
         $data = $request->validate([
-            'username' => ['required', 'string', 'min:3', 'max:15', 'regex:/\A[A-Za-z0-9_.-]+\z/D', Rule::unique('users', 'username')->ignore($user)],
+            'username' => ['sometimes', 'required', 'string', Rule::in([$user->username])],
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
         ], [
             'required' => 'El campo :attribute es obligatorio.',
             'min' => 'El campo :attribute debe tener al menos :min caracteres.',
             'max' => 'El campo :attribute no puede superar :max caracteres.',
-            'username.regex' => 'El usuario solo admite letras ASCII, números, punto, guion y guion bajo.',
-            'username.unique' => 'El usuario ya existe.',
+            'username.in' => 'El nombre de usuario no se puede modificar.',
             'email.email' => 'Ingresa un correo electrónico válido.',
         ]);
 
-        $user->username = $data['username'];
         $user->name = $data['name'];
         if (array_key_exists('email', $data)) {
             $user->email = $data['email'];
