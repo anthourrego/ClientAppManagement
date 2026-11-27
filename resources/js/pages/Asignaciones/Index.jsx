@@ -25,7 +25,7 @@ const fieldGroups = [
     ]],
 ];
 
-export default function Index({ name, basePath, assignments, clientes, aplicativos, flash }) {
+export default function Index({ name, basePath, assignments, clientes, aplicativos }) {
     const [editing, setEditing] = useState(null);
     const [visible, setVisible] = useState(false);
     const form = useForm(initial);
@@ -51,7 +51,6 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
         <PanelLayout name={name} basePath={basePath} current="asignaciones">
             <Head title="Asignaciones" />
             <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Asignaciones</h1><p>Relaciona clientes con sus aplicativos y habilita sus módulos.</p></section>
-            {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nueva asignación</button></div>
             {visible && <Modal title={editing ? 'Editar asignación' : 'Nueva asignación'} onClose={() => { if (!form.processing) { form.reset('Clave', 'ClaveAPI'); setVisible(false); } }}>
                 {form.errors.asignacion && <p className={`${formErrorClassName} mb-4`} role="alert">{form.errors.asignacion}</p>}

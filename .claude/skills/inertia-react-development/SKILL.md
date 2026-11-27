@@ -509,6 +509,11 @@ export default function Users({ users }) {
 
 The server must use `Inertia::scroll()` to configure the paginated data. Use the `search-docs` tool with a query of `infinite scroll` for detailed guidance on buffers, manual loading, reverse mode, and custom trigger elements.
 
+### Project success notifications
+
+- Use `notifySuccess` from `resources/js/lib/notify.js` for successful Inertia flash messages.
+- `PanelLayout` displays shared `flash.success` messages centrally; do not add page-level success banners or trigger duplicate notifications in form callbacks.
+
 ## Server-Side Patterns
 
 Server-side patterns (Inertia::render, props, middleware) are covered in inertia-laravel guidelines.

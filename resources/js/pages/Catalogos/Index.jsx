@@ -8,7 +8,7 @@ import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
-export default function Index({ name, basePath, catalogo, items, aplicativos, flash }) {
+export default function Index({ name, basePath, catalogo, items, aplicativos }) {
     const isModule = catalogo === 'modulos';
     const label = isModule ? 'Módulo' : 'Aplicativo';
     const code = isModule ? 'ModuloId' : 'AplicativoId';
@@ -39,7 +39,6 @@ export default function Index({ name, basePath, catalogo, items, aplicativos, fl
         <PanelLayout name={name} basePath={basePath} current={catalogo}>
             <Head title={isModule ? 'Módulos' : 'Aplicativos'} />
             <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>{isModule ? 'Módulos' : 'Aplicativos'}</h1><p>{isModule ? 'Cada módulo pertenece a un aplicativo.' : 'Administra los aplicativos disponibles.'}</p></section>
-            {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nuevo {label.toLowerCase()}</button></div>
             {visible && <Modal title={editing ? `Editar ${label.toLowerCase()}` : `Nuevo ${label.toLowerCase()}`} onClose={() => { if (!form.processing) setVisible(false); }}>
                 <form className="grid gap-4" onSubmit={submit}>

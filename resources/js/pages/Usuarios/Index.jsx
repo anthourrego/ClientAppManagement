@@ -10,7 +10,7 @@ import { formControlClassName, formErrorClassName, formHintClassName, formLabelC
 
 const initial = { usuario: '', name: '', estado: 'A', clave: '', clave_confirmation: '' };
 
-export default function Index({ name, basePath, users, currentId, flash }) {
+export default function Index({ name, basePath, users, currentId }) {
     const [editing, setEditing] = useState(null);
     const [visible, setVisible] = useState(false);
     const [deactivating, setDeactivating] = useState(null);
@@ -46,7 +46,6 @@ export default function Index({ name, basePath, users, currentId, flash }) {
     return <PanelLayout name={name} basePath={basePath} current="usuarios">
         <Head title="Usuarios del panel" />
         <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Usuarios del panel</h1><p>Todos los usuarios activos tienen acceso de administración.</p></section>
-        {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
         <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nuevo usuario</button></div>
         {visible && <Modal title={editing ? 'Editar usuario' : 'Nuevo usuario'} onClose={() => { if (!form.processing) { form.reset('clave', 'clave_confirmation'); setVisible(false); } }}><form className="grid gap-4" onSubmit={submit}>
             <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>

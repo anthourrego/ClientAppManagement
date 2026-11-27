@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
+import { notifySuccess } from '../lib/notify';
 import ThemeToggle from './ThemeToggle';
 
 const sections = [
@@ -14,7 +15,7 @@ const sections = [
 ];
 
 export default function PanelLayout({ name, basePath, current, children }) {
-    const { errors } = usePage().props;
+    const { errors, flash } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
     const [userOpen, setUserOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(() => {
@@ -44,6 +45,12 @@ export default function PanelLayout({ name, basePath, current, children }) {
             document.removeEventListener('pointerdown', dismiss);
         };
     }, []);
+
+    useEffect(() => {
+        if (flash?.success) {
+            notifySuccess(flash.success);
+        }
+    }, [flash]);
 
     function toggleSidebar() {
         const next = !collapsed;

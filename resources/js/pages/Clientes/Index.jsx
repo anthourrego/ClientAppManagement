@@ -8,7 +8,7 @@ import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
-export default function Index({ name, basePath, clients, search, flash }) {
+export default function Index({ name, basePath, clients, search }) {
     const [query, setQuery] = useState(search);
     const [editing, setEditing] = useState(null);
     const [formVisible, setFormVisible] = useState(false);
@@ -55,7 +55,6 @@ export default function Index({ name, basePath, clients, search, flash }) {
                 <h1>Clientes</h1>
                 <p>Consulta y administra los clientes registrados.</p>
             </section>
-            {flash?.success && <p className="success-message" role="status">{flash.success}</p>}
             <div className="toolbar">
                 <form className="flex min-w-0 flex-[1_1_25rem] flex-wrap items-center gap-2.5" onSubmit={searchPage}>
                     <label className="sr-only" htmlFor="buscar">Buscar por NIT o nombre</label>
