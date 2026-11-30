@@ -79,6 +79,19 @@ class CatalogosAsignacionesTest extends TestCase
         $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba'])->assertRedirect('/');
     }
 
+    private function connectionData(): array
+    {
+        return [
+            'Proveedor' => 'Prosof',
+            'Usuario' => 'usuario',
+            'Clave' => 'secreto-prueba',
+            'BaseDatos' => 'base',
+            'DriverDB' => 'sqlsrv',
+            'HostDB' => 'servidor',
+            'NumUsuLic' => 1,
+        ];
+    }
+
     public function test_guest_cannot_manage_catalogs_or_assignments(): void
     {
         foreach (['/aplicativos', '/modulos', '/asignaciones'] as $path) {
@@ -212,12 +225,13 @@ class CatalogosAsignacionesTest extends TestCase
         DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
         DB::table('Aplicativo')->insert([['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'], ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A']]);
         DB::table('Modulo')->insert([['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'], ['ModuloId' => 'MOD2', 'AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A']]);
-        $data = ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'Clave' => 'secreto-prueba', 'ClaveAPI' => 'api-prueba'];
+        $data = [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'ClaveAPI' => 'api-prueba'];
         $this->post('/asignaciones', $data)->assertRedirect('/asignaciones');
         $this->post('/asignaciones', $data)->assertSessionHasErrors('AplicativoId');
         $this->assertDatabaseHas('AplicativoCliente', ['ClienteId' => 1, 'Clave' => 'secreto-prueba', 'ClaveAPI' => md5('api-prueba')]);
-        $this->get('/asignaciones')->assertOk()->assertDontSee('secreto-prueba')->assertDontSee(md5('api-prueba'));
-        $this->patch('/asignaciones/1', ['Estado' => 'I', 'Clave' => '', 'ClaveAPI' => ''])->assertRedirect('/asignaciones');
+        $this->get('/asignaciones')->assertOk()->assertDontSee('secreto-prueba')->assertDontSee(md5('api-prueba'))
+            ->assertInertia(fn ($page) => $page->where('assignments.data.0.TieneClave', 1)->missing('assignments.data.0.Clave'));
+        $this->patch('/asignaciones/1', [...$this->connectionData(), 'Estado' => 'I', 'Clave' => '', 'ClaveAPI' => ''])->assertRedirect('/asignaciones');
         $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => 1, 'Estado' => 'I', 'Clave' => 'secreto-prueba', 'ClaveAPI' => md5('api-prueba')]);
         $this->post('/asignaciones/1/modulos/2', ['activo' => true])->assertSessionHasErrors('modulo');
         $this->assertDatabaseCount('ModuloAcceso', 0);
@@ -226,6 +240,42 @@ class CatalogosAsignacionesTest extends TestCase
         $this->patch('/modulos/1', ['AplicativoId' => 'APP2', 'Nombre' => 'Uno', 'Estado' => 'A'])->assertSessionHasErrors('AplicativoId');
         $this->post('/asignaciones/1/modulos/1', ['activo' => false])->assertRedirect('/asignaciones/1/modulos');
         $this->assertDatabaseCount('ModuloAcceso', 0);
+    }
+
+    public function test_assignment_requires_connection_and_license_fields_but_not_optional_integrations(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
+        $required = ['Proveedor', 'Usuario', 'Clave', 'BaseDatos', 'DriverDB', 'HostDB', 'NumUsuLic'];
+
+        $this->post('/asignaciones', ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'])
+            ->assertSessionHasErrors($required)->assertSessionDoesntHaveErrors(['ClaveAPI', 'IcodeWubook']);
+        $this->assertDatabaseCount('AplicativoCliente', 0);
+
+        $this->post('/asignaciones', [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'])
+            ->assertRedirect('/asignaciones')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Proveedor' => 'Prosof', 'ClaveAPI' => null, 'IcodeWubook' => null]);
+
+        $this->patch('/asignaciones/1', ['Estado' => 'I'])->assertSessionHasErrors(['Proveedor', 'Usuario', 'BaseDatos', 'DriverDB', 'HostDB', 'NumUsuLic'])
+            ->assertSessionDoesntHaveErrors('Clave');
+        $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => 1, 'Estado' => 'A']);
+    }
+
+    public function test_editing_an_assignment_without_a_stored_password_requires_one(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'Clave' => null]);
+
+        $this->get('/asignaciones')->assertOk()->assertInertia(fn ($page) => $page->where('assignments.data.0.TieneClave', 0));
+        $this->patch('/asignaciones/1', [...$this->connectionData(), 'Estado' => 'I', 'Clave' => ''])
+            ->assertSessionHasErrors('Clave');
+        $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => 1, 'Estado' => 'A', 'Clave' => null]);
+        $this->patch('/asignaciones/1', [...$this->connectionData(), 'Estado' => 'I'])
+            ->assertRedirect('/asignaciones')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => 1, 'Estado' => 'I', 'Clave' => 'secreto-prueba']);
     }
 
     public function test_assignment_filters_and_module_counts_match_the_selected_client(): void
@@ -288,7 +338,7 @@ class CatalogosAsignacionesTest extends TestCase
         $this->post('/asignaciones/1/modulos/1?cliente=1&estado=A', ['activo' => true])
             ->assertRedirect('/asignaciones/1/modulos?cliente=1&estado=A');
         $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => 1, 'ModuloId' => 'MOD1']);
-        $this->patch('/asignaciones/1?cliente=1&estado=A', ['Estado' => 'I'])
+        $this->patch('/asignaciones/1?cliente=1&estado=A', [...$this->connectionData(), 'Estado' => 'I'])
             ->assertRedirect('/asignaciones?cliente=1&estado=A');
         $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => 1, 'Estado' => 'I']);
     }
@@ -300,7 +350,7 @@ class CatalogosAsignacionesTest extends TestCase
         DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
         DB::table('Modulo')->insert(['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Ventas', 'Estado' => 'I']);
 
-        $this->post('/asignaciones?cliente=1', ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'])
+        $this->post('/asignaciones?cliente=1', [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'])
             ->assertRedirect('/asignaciones?cliente=1');
         $this->assertDatabaseHas('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP1']);
         $this->post('/asignaciones/1/modulos/1?cliente=1', ['activo' => true])

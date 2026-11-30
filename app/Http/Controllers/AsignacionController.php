@@ -18,6 +18,8 @@ use Inertia\Response;
 
 class AsignacionController extends Controller
 {
+    private const HAS_PASSWORD_SQL = "CASE WHEN NULLIF(LTRIM(RTRIM(ac.Clave)), '') IS NOT NULL THEN 1 ELSE 0 END AS TieneClave";
+
     public function index(Request $request): Response
     {
         $filters = $this->filters($request);
@@ -29,6 +31,7 @@ class AsignacionController extends Controller
             ->join('Cliente as c', 'c.ClienteId', '=', 'ac.ClienteId')
             ->join('Aplicativo as a', 'a.AplicativoId', '=', 'ac.AplicativoId')
             ->select('ac.AplicativoClienteId', 'ac.ClienteId', 'ac.AplicativoId', 'ac.Proveedor', 'ac.Usuario', 'ac.BaseDatos', 'ac.DriverDB', 'ac.HostDB', 'ac.Estado', 'ac.NumUsuLic', 'ac.IcodeWubook', 'c.Nombre as ClienteNombre', 'c.Nit as ClienteNit', 'a.Nombre as AplicativoNombre')
+            ->selectRaw(self::HAS_PASSWORD_SQL)
             ->selectSub(DB::table('Modulo as m')->selectRaw('count(*)')->whereColumn('m.AplicativoId', 'ac.AplicativoId'), 'ModulosTotal')
             ->selectSub(DB::table('ModuloAcceso as ma')->join('Modulo as m', 'm.ModuloId', '=', 'ma.ModuloId')
                 ->selectRaw('count(*)')->whereColumn('ma.AplicativoClienteId', 'ac.AplicativoClienteId')
@@ -77,8 +80,9 @@ class AsignacionController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $filters = $this->filters($request);
-        abort_unless(DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)->exists(), 404);
-        $data = $this->prepareSecrets($request->validate($this->rules(), $this->messages()));
+        $assignment = DB::table('AplicativoCliente as ac')->where('ac.AplicativoClienteId', $id)->selectRaw(self::HAS_PASSWORD_SQL)->first();
+        abort_unless($assignment, 404);
+        $data = $this->prepareSecrets($request->validate($this->rules((bool) $assignment->TieneClave), $this->messages()));
         abort_if($this->save(fn () => DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)->update($data)) === 0, 404);
 
         return redirect()->route('asignaciones.index', $filters)->with('success', 'Asignación actualizada correctamente.');
@@ -187,17 +191,17 @@ class AsignacionController extends Controller
         return array_filter($filters, fn ($value) => $value !== null && $value !== '');
     }
 
-    private function rules(): array
+    private function rules(bool $hasPassword = false): array
     {
         return [
-            'Proveedor' => ['nullable', 'string', 'max:80'],
-            'Usuario' => ['nullable', 'string', 'max:50'],
-            'Clave' => ['nullable', 'string', 'max:50'],
-            'BaseDatos' => ['nullable', 'string', 'max:80'],
-            'DriverDB' => ['nullable', 'string', 'max:30'],
-            'HostDB' => ['nullable', 'string', 'max:30'],
+            'Proveedor' => ['required', 'string', 'max:80'],
+            'Usuario' => ['required', 'string', 'max:50'],
+            'Clave' => [$hasPassword ? 'nullable' : 'required', 'string', 'max:50'],
+            'BaseDatos' => ['required', 'string', 'max:80'],
+            'DriverDB' => ['required', 'string', 'max:30'],
+            'HostDB' => ['required', 'string', 'max:30'],
             'Estado' => ['required', 'string', Rule::in(['A', 'I'])],
-            'NumUsuLic' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
+            'NumUsuLic' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'ClaveAPI' => ['nullable', 'string', 'max:200'],
             'IcodeWubook' => ['nullable', 'integer', 'min:-2147483648', 'max:2147483647'],
         ];

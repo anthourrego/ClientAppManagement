@@ -172,7 +172,8 @@ class SqlServerAuthenticationTest extends TestCase
             $module = 'M'.$suffix;
             $this->post('/aplicativos', ['AplicativoId' => $app, 'Nombre' => 'Aplicativo prueba', 'Estado' => 'A'])->assertRedirect('/aplicativos');
             $this->post('/modulos', ['ModuloId' => $module, 'AplicativoId' => strtolower($app), 'Nombre' => 'Modulo prueba', 'Estado' => 'A'])->assertRedirect('/modulos');
-            $this->post('/asignaciones', ['ClienteId' => $clientId, 'AplicativoId' => $app, 'Estado' => 'A', 'Clave' => 'ejemplo', 'ClaveAPI' => 'ejemplo-api'])->assertRedirect('/asignaciones');
+            $connection = ['Proveedor' => 'Prosof', 'Usuario' => 'usuario', 'Clave' => 'ejemplo', 'BaseDatos' => 'base', 'DriverDB' => 'sqlsrv', 'HostDB' => 'servidor', 'NumUsuLic' => 1];
+            $this->post('/asignaciones', [...$connection, 'ClienteId' => $clientId, 'AplicativoId' => $app, 'Estado' => 'A', 'ClaveAPI' => 'ejemplo-api'])->assertRedirect('/asignaciones');
             $assignmentId = DB::table('AplicativoCliente')->where('ClienteId', $clientId)->where('AplicativoId', $app)->value('AplicativoClienteId');
             $moduleId = DB::table('Modulo')->where('ModuloId', $module)->value('Id');
             $this->get('/asignaciones/'.$assignmentId.'/modulos')->assertOk()->assertInertia(fn ($page) => $page->has('modules', 1));
@@ -188,7 +189,7 @@ class SqlServerAuthenticationTest extends TestCase
             $this->post('/asignaciones/'.$assignmentId.'/modulos/'.$moduleId, ['activo' => false])->assertRedirect();
             $legacyUserId = DB::table('Usuario')->insertGetId(['CodigoUsuario' => 'TEST', 'Cedula' => 'TEST', 'AplicativoClienteId' => $assignmentId], 'UsuarioId');
             $this->delete('/asignaciones/'.$assignmentId)->assertSessionHasErrors('eliminar');
-            $this->patch('/asignaciones/'.$assignmentId, ['Estado' => 'I', 'Clave' => '', 'ClaveAPI' => ''])->assertRedirect();
+            $this->patch('/asignaciones/'.$assignmentId, [...$connection, 'Estado' => 'I', 'Clave' => '', 'ClaveAPI' => ''])->assertRedirect();
             $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => $assignmentId, 'Clave' => 'ejemplo', 'ClaveAPI' => md5('ejemplo-api')]);
             DB::table('Usuario')->where('UsuarioId', $legacyUserId)->delete();
             $this->delete('/asignaciones/'.$assignmentId)->assertRedirect('/asignaciones');

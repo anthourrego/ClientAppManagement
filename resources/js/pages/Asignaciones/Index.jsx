@@ -12,6 +12,8 @@ import ValidatedForm, { ValidatedControl, ValidationError } from '../../componen
 import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 const initial = { ClienteId: '', AplicativoId: '', Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: '', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
+const proveedores = ['Prosof', 'Qualas'];
+const controladores = [{ value: 'sqlsrv', label: 'SQL Server' }, { value: 'mysql', label: 'MySQL' }];
 const fieldGroups = [
     ['Conexión de base de datos', [
         ['Proveedor', 'Proveedor', 80],
@@ -82,7 +84,7 @@ function ModuleActionButton({ onClick }) {
 export default function Index({ name, basePath, assignments, clientes, aplicativos, aplicativosFiltro, filters, clienteFiltrado }) {
     const [editing, setEditing] = useState(null);
     const [visible, setVisible] = useState(false);
-    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [passwordVisible, setPasswordVisible] = useState(false);
     const [moduleAssignment, setModuleAssignment] = useState(null);
     const [moduleCounts, setModuleCounts] = useState({});
     const [search, setSearch] = useState(filters.q ?? '');
@@ -96,7 +98,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
 
     function open(item = null) {
         setEditing(item);
-        setAdvancedOpen(false);
+        setPasswordVisible(false);
         form.clearErrors();
         form.setData(Object.fromEntries(Object.keys(initial).map((key) => [
             key,
@@ -107,7 +109,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
 
     function submit(event) {
         event.preventDefault();
-        const options = { onSuccess: () => setVisible(false), onError: () => setAdvancedOpen(true), onFinish: () => form.reset('Clave', 'ClaveAPI') };
+        const options = { onSuccess: () => setVisible(false), onFinish: () => { form.reset('Clave', 'ClaveAPI'); setPasswordVisible(false); } };
         if (editing) form.patch(`${basePath}/asignaciones/${editing.AplicativoClienteId}${querySuffix}`, options);
         else form.post(`${basePath}/asignaciones${querySuffix}`, options);
     }
@@ -135,7 +137,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
             </form>
             {visible && <Modal title={editing ? 'Editar asignación' : 'Nueva asignación'} onClose={() => { if (!form.processing) { form.reset('Clave', 'ClaveAPI'); setVisible(false); } }}>
                 {form.errors.asignacion && <p className={`${formErrorClassName} mb-4`} role="alert">{form.errors.asignacion}</p>}
-                <ValidatedForm form={form} className="grid gap-4" onSubmitCapture={() => setAdvancedOpen(true)} onSubmit={submit}>
+                <ValidatedForm form={form} className="grid gap-4" onSubmit={submit}>
                     <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>
                     <fieldset className="form-section"><legend>Datos de la asignación</legend>
                     {editing ? <><div><span className={formLabelClassName}>Cliente</span><p className="text-sm">{editing.ClienteNombre || editing.ClienteId}</p></div><div><span className={formLabelClassName}>Aplicativo</span><p className="text-sm">{editing.AplicativoNombre || editing.AplicativoId}</p></div></> : <>
@@ -144,15 +146,24 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                     </>}
                     <div><label className={formLabelClassName} htmlFor="estado">Estado</label><ValidatedControl as="select" name="Estado" id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></ValidatedControl><ValidationError name="Estado" /></div>
                     </fieldset>
-                    <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
-                    <summary className="text-button cursor-pointer">Configuración adicional (opcional)</summary>
-                    <div className="mt-4 grid gap-4">{fieldGroups.map(([group, fields]) => <fieldset className="form-section" key={group}><legend>{group}</legend>
-                        {fields.map(([key, title, maxLength, type]) => <div key={key}><label className={formLabelClassName} htmlFor={key}>{title}</label>
-                            <ValidatedControl name={key} id={key} type={type || 'text'} autoComplete={type === 'password' ? 'new-password' : undefined} maxLength={maxLength || undefined} min={type === 'number' ? (key === 'NumUsuLic' ? 1 : -2147483648) : undefined} max={type === 'number' ? 2147483647 : undefined} step={type === 'number' ? 1 : undefined} value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} />
-                            {editing && type === 'password' && <small className={formHintClassName}>Dejar vacío para conservar el valor actual.</small>}
+                    <div className="grid gap-4">{fieldGroups.map(([group, fields]) => <fieldset className="form-section" key={group}><legend>{group}</legend>
+                        {fields.map(([key, title, maxLength, type]) => <div key={key}><label className={formLabelClassName} htmlFor={key}>{title}{key === 'Clave' && !editing?.TieneClave && <span aria-hidden="true" className="text-[var(--form-error)]"> *</span>}</label>
+                            {key === 'Proveedor' ? <ValidatedControl as="select" name={key} id={key} required value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)}>
+                                <option value="">Seleccionar proveedor</option>
+                                {editing?.Proveedor && !proveedores.includes(editing.Proveedor) && <option value={editing.Proveedor}>{editing.Proveedor} (valor actual)</option>}
+                                {proveedores.map((proveedor) => <option key={proveedor} value={proveedor}>{proveedor}</option>)}
+                            </ValidatedControl> : key === 'DriverDB' ? <ValidatedControl as="select" name={key} id={key} required value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)}>
+                                <option value="">Seleccionar controlador</option>
+                                {editing?.DriverDB && !controladores.some((controlador) => controlador.value === editing.DriverDB) && <option value={editing.DriverDB}>{editing.DriverDB} (valor actual)</option>}
+                                {controladores.map((controlador) => <option key={controlador.value} value={controlador.value}>{controlador.label}</option>)}
+                            </ValidatedControl> : key === 'Clave' ? <div className="relative flex items-center">
+                                <ValidatedControl name={key} id={key} type={passwordVisible ? 'text' : 'password'} required={!editing?.TieneClave} autoComplete="new-password" maxLength={maxLength} className={`${formControlClassName} pr-12`} value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} />
+                                <button className="absolute right-1 grid size-10 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--control-hover)]" type="button" aria-label={passwordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={passwordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setPasswordVisible(!passwordVisible)}><Icon name={passwordVisible ? 'eyeOff' : 'eye'} /></button>
+                            </div> : <ValidatedControl name={key} id={key} type={type || 'text'} required={key !== 'ClaveAPI' && key !== 'IcodeWubook'} autoComplete={type === 'password' ? 'new-password' : undefined} maxLength={maxLength || undefined} min={type === 'number' ? (key === 'NumUsuLic' ? 1 : -2147483648) : undefined} max={type === 'number' ? 2147483647 : undefined} step={type === 'number' ? 1 : undefined} value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} />}
+                            {editing && (key === 'ClaveAPI' || (key === 'Clave' && editing.TieneClave)) && <small className={formHintClassName}>Dejar vacío para conservar el valor actual.</small>}
                             <ValidationError name={key} />
                         </div>)}
-                    </fieldset>)}</div></details>
+                    </fieldset>)}</div>
                     <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </ValidatedForm>
             </Modal>}
