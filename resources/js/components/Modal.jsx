@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
 
-export default function Modal({ children, onClose, title }) {
+export default function Modal({ children, onClose, title, wide = false }) {
     const dialog = useRef(null);
     const close = useRef(onClose);
     close.current = onClose;
@@ -40,7 +40,7 @@ export default function Modal({ children, onClose, title }) {
     }, []);
 
     return createPortal(<div className="modal-backdrop" role="presentation">
-        <section ref={dialog} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <section ref={dialog} className={`modal${wide ? ' modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <header className="modal-header"><h2 id="modal-title">{title}</h2><button aria-label="Cerrar" type="button" className="icon-button" onClick={onClose}><Icon name="close" /></button></header>
             <div className="modal-body">{children}</div>
         </section>

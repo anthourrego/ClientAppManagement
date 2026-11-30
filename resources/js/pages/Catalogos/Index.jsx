@@ -43,7 +43,7 @@ export default function Index({ name, basePath, catalogo, items, aplicativos, ap
             <Head title={isModule ? 'Módulos' : 'Aplicativos'} />
             <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>{isModule ? 'Módulos' : 'Aplicativos'}</h1><p>{aplicativoFiltrado ? `Módulos de ${aplicativoFiltrado.Nombre || aplicativoFiltrado.AplicativoId}${aplicativoFiltrado.Nombre ? ` (${aplicativoFiltrado.AplicativoId})` : ''}${aplicativoFiltrado.Estado !== 'A' ? ' · Aplicativo inactivo' : ''}.` : isModule ? 'Cada módulo pertenece a un aplicativo.' : 'Administra los aplicativos disponibles.'}</p></section>
             <div className="toolbar">
-                {aplicativoFiltrado && <div className="flex flex-wrap gap-2"><Link className="secondary-button" href={`${basePath}/aplicativos`}>Volver a aplicativos</Link><Link className="secondary-button" href={`${basePath}/modulos`}>Ver todos los módulos</Link></div>}
+                {aplicativoFiltrado && desdeAplicativos && <div className="flex flex-wrap gap-2"><Link className="secondary-button" href={`${basePath}/aplicativos`}>Volver a aplicativos</Link><Link className="secondary-button" href={`${basePath}/modulos`}>Ver todos los módulos</Link></div>}
                 {isModule && !desdeAplicativos && <div className="w-full sm:w-64">
                     <label className={formLabelClassName} htmlFor="filtro-aplicativo">Filtrar por aplicativo</label>
                     <select id="filtro-aplicativo" className={formControlClassName} value={aplicativoFiltrado?.AplicativoId ?? ''} onChange={(event) => router.get(`${basePath}/modulos`, event.target.value ? { aplicativo: event.target.value } : {}, { preserveState: true, preserveScroll: true })}>

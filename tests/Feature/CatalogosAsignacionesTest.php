@@ -324,4 +324,42 @@ class CatalogosAsignacionesTest extends TestCase
         $this->delete('/asignaciones/1?cliente=1')->assertRedirect('/asignaciones?cliente=1');
         $this->assertDatabaseMissing('AplicativoCliente', ['AplicativoClienteId' => 1]);
     }
+
+    public function test_modal_loads_only_modules_for_the_selected_assignment_and_updates_access(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+        ]);
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'Clave' => 'secreto']);
+        DB::table('Modulo')->insert([
+            ['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Ventas', 'Estado' => 'A'],
+            ['ModuloId' => 'MOD2', 'AplicativoId' => 'APP1', 'Nombre' => 'Inactivo', 'Estado' => 'I'],
+            ['ModuloId' => 'MOD3', 'AplicativoId' => 'APP2', 'Nombre' => 'Otro', 'Estado' => 'A'],
+        ]);
+
+        $this->getJson('/asignaciones/1/modulos')->assertOk()->assertJsonCount(2, 'modules')
+            ->assertJsonPath('assignment.AplicativoId', 'APP1')->assertJsonMissingPath('assignment.Clave');
+        $this->postJson('/asignaciones/1/modulos/1', ['activo' => true])->assertOk()
+            ->assertJsonCount(2, 'modules')->assertJsonPath('modules.1.ModuloId', 'MOD1')
+            ->assertJsonPath('modules.1.ModuloAccesoId', 1);
+        $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => 1, 'ModuloId' => 'MOD1']);
+        $this->postJson('/asignaciones/1/modulos/1', ['activo' => false])->assertOk()
+            ->assertJsonPath('modules.1.ModuloAccesoId', null);
+        $this->assertDatabaseMissing('ModuloAcceso', ['AplicativoClienteId' => 1, 'ModuloId' => 'MOD1']);
+        $this->postJson('/asignaciones/1/modulos/2', ['activo' => true])->assertUnprocessable()
+            ->assertJsonValidationErrors('modulo');
+        $this->postJson('/asignaciones/1/modulos/3', ['activo' => true])->assertUnprocessable()
+            ->assertJsonValidationErrors('modulo');
+        $this->getJson('/asignaciones/999/modulos')->assertNotFound();
+        $this->assertDatabaseCount('ModuloAcceso', 0);
+    }
+
+    public function test_modal_requests_require_authentication(): void
+    {
+        $this->getJson('/asignaciones/1/modulos')->assertUnauthorized();
+        $this->postJson('/asignaciones/1/modulos/1', ['activo' => true])->assertUnauthorized();
+    }
 }

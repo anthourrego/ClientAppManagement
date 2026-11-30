@@ -1,6 +1,8 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import PanelLayout from '../../components/PanelLayout';
+import AssignmentModulesModal from '../../components/AssignmentModulesModal';
 import DeleteButton from '../../components/DeleteButton';
 import EmptyState from '../../components/EmptyState';
 import Icon from '../../components/Icon';
@@ -26,14 +28,71 @@ const fieldGroups = [
     ]],
 ];
 
+function ModuleActionButton({ onClick }) {
+    const button = useRef(null);
+    const tooltip = useRef(null);
+    const [hovered, setHovered] = useState(false);
+    const [focused, setFocused] = useState(false);
+    const [dismissed, setDismissed] = useState(false);
+    const [position, setPosition] = useState(null);
+    const showTooltip = (hovered || focused) && !dismissed;
+
+    useLayoutEffect(() => {
+        if (!showTooltip) return;
+
+        function positionTooltip() {
+            const anchor = button.current.getBoundingClientRect();
+            const tip = tooltip.current.getBoundingClientRect();
+            const left = Math.max(8, Math.min(anchor.left + anchor.width / 2 - tip.width / 2, window.innerWidth - tip.width - 8));
+            const top = anchor.top >= tip.height + 8 ? anchor.top - tip.height : anchor.bottom;
+            setPosition({ left, top });
+        }
+
+        function dismissOnEscape(event) {
+            if (event.key === 'Escape') setDismissed(true);
+        }
+
+        positionTooltip();
+        window.addEventListener('resize', positionTooltip);
+        document.addEventListener('scroll', positionTooltip, true);
+        document.addEventListener('keydown', dismissOnEscape);
+        return () => {
+            window.removeEventListener('resize', positionTooltip);
+            document.removeEventListener('scroll', positionTooltip, true);
+            document.removeEventListener('keydown', dismissOnEscape);
+        };
+    }, [showTooltip]);
+
+    return <>
+        <button ref={button} aria-label="Administrar módulos" className="secondary-button table-action" type="button"
+            onMouseEnter={() => { setHovered(true); setDismissed(false); }}
+            onMouseLeave={(event) => { if (!tooltip.current?.contains(event.relatedTarget)) setHovered(false); }}
+            onFocus={() => { setFocused(true); setDismissed(false); }}
+            onBlur={() => setFocused(false)}
+            onClick={() => { setDismissed(true); onClick(); }}>
+            <Icon name="modules" className="size-4" />
+        </button>
+        {showTooltip && createPortal(<span ref={tooltip} aria-hidden="true" className="fixed z-50 rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg" style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
+            onMouseLeave={(event) => { if (!button.current?.contains(event.relatedTarget)) setHovered(false); }}>
+            Administrar módulos
+        </span>, document.body)}
+    </>;
+}
+
 export default function Index({ name, basePath, assignments, clientes, aplicativos, aplicativosFiltro, filters, clienteFiltrado }) {
     const [editing, setEditing] = useState(null);
     const [visible, setVisible] = useState(false);
     const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [moduleAssignment, setModuleAssignment] = useState(null);
+    const [moduleCounts, setModuleCounts] = useState({});
     const [search, setSearch] = useState(filters.q ?? '');
     const form = useForm(initial);
     const query = new URLSearchParams(filters).toString();
     const querySuffix = query ? `?${query}` : '';
+
+    useEffect(() => {
+        setModuleCounts({});
+    }, [assignments]);
 
     function open(item = null) {
         setEditing(item);
@@ -97,8 +156,9 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                     <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </ValidatedForm>
             </Modal>}
+            {moduleAssignment && <AssignmentModulesModal assignment={moduleAssignment} basePath={basePath} querySuffix={querySuffix} onClose={() => setModuleAssignment(null)} onModulesChanged={(modules) => setModuleCounts((counts) => ({ ...counts, [moduleAssignment.AplicativoClienteId]: { total: modules.length, enabled: modules.filter((module) => module.ModuloAccesoId).length } }))} />}
             <section className="table-card"><div className="table-scroll"><table className="responsive-table"><thead><tr><th>Cliente</th><th>Aplicativo</th><th>Base de datos</th><th>Licencias</th><th>Módulos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-                {assignments.data.map((item) => <tr key={item.AplicativoClienteId}><td data-label="Cliente">{item.ClienteNombre || item.ClienteId}{item.ClienteNit && <small className={formHintClassName}>NIT: {item.ClienteNit}</small>}</td><td data-label="Aplicativo">{item.AplicativoNombre || item.AplicativoId}</td><td data-label="Base de datos">{item.BaseDatos || '—'}</td><td data-label="Licencias">{item.NumUsuLic ?? '—'}</td><td data-label="Módulos"><div className="grid gap-1"><span>{item.ModulosHabilitados} de {item.ModulosTotal} con acceso</span><Link className="text-button" href={`${basePath}/asignaciones/${item.AplicativoClienteId}/modulos${querySuffix}`}>Administrar módulos</Link></div></td><td data-label="Estado"><StatusBadge status={item.Estado} /></td><td data-label="Acciones"><div className="table-actions"><button aria-label="Editar asignación" title="Editar" className="secondary-button table-action" type="button" onClick={() => open(item)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/asignaciones/${item.AplicativoClienteId}${querySuffix}`} label="esta asignación" /></div></td></tr>)}
+                {assignments.data.map((item) => <tr key={item.AplicativoClienteId}><td data-label="Cliente">{item.ClienteNombre || item.ClienteId}{item.ClienteNit && <small className={formHintClassName}>NIT: {item.ClienteNit}</small>}</td><td data-label="Aplicativo">{item.AplicativoNombre || item.AplicativoId}</td><td data-label="Base de datos">{item.BaseDatos || '—'}</td><td data-label="Licencias">{item.NumUsuLic ?? '—'}</td><td data-label="Módulos">{moduleCounts[item.AplicativoClienteId]?.enabled ?? item.ModulosHabilitados} de {moduleCounts[item.AplicativoClienteId]?.total ?? item.ModulosTotal} con acceso</td><td data-label="Estado"><StatusBadge status={item.Estado} /></td><td data-label="Acciones"><div className="table-actions"><ModuleActionButton onClick={() => setModuleAssignment(item)} /><button aria-label="Editar asignación" title="Editar" className="secondary-button table-action" type="button" onClick={() => open(item)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/asignaciones/${item.AplicativoClienteId}${querySuffix}`} label="esta asignación" /></div></td></tr>)}
             </tbody></table></div>{assignments.data.length === 0 && (assignments.total > 0 ? <EmptyState message="No hay asignaciones en esta página." /> : Object.keys(filters).length > 0 ? <EmptyState message="No se encontraron asignaciones con estos filtros." /> : <EmptyState message="Aún no hay asignaciones." actionLabel="Crear primera asignación" onAction={() => open()} />)}
                 <div className="pagination"><span>{assignments.total} registros · Página {assignments.current_page} de {assignments.last_page}</span><div>
                     <button className="secondary-button" disabled={assignments.current_page <= 1} onClick={() => router.get(`${basePath}/asignaciones`, { ...filters, page: assignments.current_page - 1 })}>Anterior</button>

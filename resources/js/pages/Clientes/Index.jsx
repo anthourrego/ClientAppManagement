@@ -104,7 +104,8 @@ export default function Index({ name, basePath, clients, search }) {
             )}
             <section className="table-card" aria-label="Listado de clientes">
                 <div className="table-scroll">
-                    <table className="responsive-table">
+                    <table className="responsive-table clients-table">
+                        <colgroup><col /><col /><col /><col /></colgroup>
                         <thead><tr><th>NIT</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead>
                         <tbody>
                             {clients.data.map((client) => (

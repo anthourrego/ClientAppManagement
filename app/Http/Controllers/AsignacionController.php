@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Support\RelatedRecords;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -82,7 +84,7 @@ class AsignacionController extends Controller
         return redirect()->route('asignaciones.index', $filters)->with('success', 'Asignación actualizada correctamente.');
     }
 
-    public function modules(Request $request, int $id): Response
+    public function modules(Request $request, int $id): Response|JsonResponse
     {
         $filters = $this->filters($request);
         $assignment = DB::table('AplicativoCliente as ac')
@@ -92,13 +94,11 @@ class AsignacionController extends Controller
             ->select('ac.AplicativoClienteId', 'ac.AplicativoId', 'c.Nombre as ClienteNombre', 'a.Nombre as AplicativoNombre')
             ->first();
         abort_unless($assignment, 404);
-        $modules = DB::table('Modulo as m')
-            ->leftJoin('ModuloAcceso as ma', function ($join) use ($id): void {
-                $join->on('ma.ModuloId', '=', 'm.ModuloId')->where('ma.AplicativoClienteId', '=', $id);
-            })
-            ->where('m.AplicativoId', $assignment->AplicativoId)
-            ->select('m.Id', 'm.ModuloId', 'm.Nombre', 'm.Estado', 'ma.ModuloAccesoId')
-            ->orderBy('m.Nombre')->orderBy('m.Id')->get();
+        $modules = $this->assignmentModules($id, $assignment->AplicativoId);
+
+        if ($request->expectsJson()) {
+            return response()->json(['assignment' => $assignment, 'modules' => $modules]);
+        }
 
         return Inertia::render('Asignaciones/Modulos', [
             'name' => $request->user()->name,
@@ -106,6 +106,18 @@ class AsignacionController extends Controller
             'modules' => $modules,
             'filters' => $filters,
         ]);
+    }
+
+    private function assignmentModules(int $id, string $applicationId): Collection
+    {
+        return DB::table('Modulo as m')
+            ->leftJoin('ModuloAcceso as ma', function ($join) use ($id): void {
+                $join->on('ma.ModuloId', '=', 'm.ModuloId')->where('ma.AplicativoClienteId', '=', $id);
+            })
+            ->where('m.AplicativoId', $applicationId)
+            ->select('m.Id', 'm.ModuloId', 'm.Nombre', 'm.Estado', 'ma.ModuloAccesoId')
+            ->orderBy('m.Nombre')->orderBy('m.Id')->get();
+
     }
 
     public function destroy(Request $request, int $id): RedirectResponse
@@ -126,11 +138,11 @@ class AsignacionController extends Controller
         return redirect()->route('asignaciones.index', $filters)->with('success', 'Asignación eliminada correctamente.');
     }
 
-    public function updateModule(Request $request, int $id, int $moduleId): RedirectResponse
+    public function updateModule(Request $request, int $id, int $moduleId): RedirectResponse|JsonResponse
     {
         $filters = $this->filters($request);
         $data = $request->validate(['activo' => ['required', 'boolean']]);
-        DB::transaction(function () use ($id, $moduleId, $data): void {
+        $applicationId = DB::transaction(function () use ($id, $moduleId, $data): string {
             $module = DB::table('Modulo')->where('Id', $moduleId)->lockForUpdate()->first();
             $assignment = DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)->first();
             abort_unless($assignment && $module, 404);
@@ -148,7 +160,13 @@ class AsignacionController extends Controller
             } else {
                 $access->delete();
             }
+
+            return $assignment->AplicativoId;
         });
+
+        if ($request->expectsJson()) {
+            return response()->json(['modules' => $this->assignmentModules($id, $applicationId)]);
+        }
 
         return redirect()->route('asignaciones.modulos', ['id' => $id, ...$filters])->with('success', 'Acceso actualizado correctamente.');
     }
