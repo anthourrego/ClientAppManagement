@@ -509,10 +509,13 @@ export default function Users({ users }) {
 
 The server must use `Inertia::scroll()` to configure the paginated data. Use the `search-docs` tool with a query of `infinite scroll` for detailed guidance on buffers, manual loading, reverse mode, and custom trigger elements.
 
-### Project success notifications
+### Project notifications and validation
 
 - Use `notifySuccess` from `resources/js/lib/notify.js` for successful Inertia flash messages.
 - `PanelLayout` displays shared `flash.success` messages centrally; do not add page-level success banners or trigger duplicate notifications in form callbacks.
+- Use `DeleteButton` from `resources/js/components/DeleteButton.jsx` for record deletion. It confirms the action and displays the server's `eliminar` validation error with `notifyError`.
+- Deletion errors use a persistent SweetAlert2 notification that the user can close. Do not also render the same error in the page or trigger another notification.
+- Keep field validation errors next to their controls with `ValidatedForm`, `ValidatedControl`, and `ValidationError`; do not replace them with deletion notifications.
 
 ## Server-Side Patterns
 
