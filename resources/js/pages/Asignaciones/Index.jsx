@@ -7,7 +7,7 @@ import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import ValidatedForm, { ValidatedControl, ValidationError } from '../../components/ValidatedForm';
-import { formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
+import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
 const initial = { ClienteId: '', AplicativoId: '', Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: '', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
 const fieldGroups = [
@@ -26,36 +26,57 @@ const fieldGroups = [
     ]],
 ];
 
-export default function Index({ name, basePath, assignments, clientes, aplicativos }) {
+export default function Index({ name, basePath, assignments, clientes, aplicativos, aplicativosFiltro, filters, clienteFiltrado }) {
     const [editing, setEditing] = useState(null);
     const [visible, setVisible] = useState(false);
+    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [search, setSearch] = useState(filters.q ?? '');
     const form = useForm(initial);
+    const query = new URLSearchParams(filters).toString();
+    const querySuffix = query ? `?${query}` : '';
 
     function open(item = null) {
         setEditing(item);
+        setAdvancedOpen(false);
         form.clearErrors();
         form.setData(Object.fromEntries(Object.keys(initial).map((key) => [
             key,
-            key === 'Clave' || key === 'ClaveAPI' ? '' : (key === 'Estado' && item ? (item.Estado ?? '') : (item?.[key] ?? initial[key])),
+            key === 'Clave' || key === 'ClaveAPI' ? '' : (key === 'Estado' && item ? (item.Estado ?? '') : (item?.[key] ?? (key === 'ClienteId' && clienteFiltrado?.Estado === 'A' ? String(clienteFiltrado.ClienteId) : initial[key]))),
         ])));
         setVisible(true);
     }
 
     function submit(event) {
         event.preventDefault();
-        const options = { onSuccess: () => setVisible(false), onFinish: () => form.reset('Clave', 'ClaveAPI') };
-        if (editing) form.patch(`${basePath}/asignaciones/${editing.AplicativoClienteId}`, options);
-        else form.post(`${basePath}/asignaciones`, options);
+        const options = { onSuccess: () => setVisible(false), onError: () => setAdvancedOpen(true), onFinish: () => form.reset('Clave', 'ClaveAPI') };
+        if (editing) form.patch(`${basePath}/asignaciones/${editing.AplicativoClienteId}${querySuffix}`, options);
+        else form.post(`${basePath}/asignaciones${querySuffix}`, options);
+    }
+
+    function applyFilters(event) {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const next = Object.fromEntries([...data.entries()].filter(([, value]) => value.trim() !== ''));
+        if (filters.cliente) next.cliente = filters.cliente;
+        router.get(`${basePath}/asignaciones`, next);
     }
 
     return (
         <PanelLayout name={name} basePath={basePath} current="asignaciones">
             <Head title="Asignaciones" />
-            <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Asignaciones</h1><p>Relaciona clientes con sus aplicativos y habilita sus módulos.</p></section>
+            <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Asignaciones</h1><p>{clienteFiltrado ? `Asignaciones de ${clienteFiltrado.Nombre || clienteFiltrado.Nit || clienteFiltrado.ClienteId}.` : 'Relaciona clientes con sus aplicativos y habilita sus módulos.'}</p></section>
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nueva asignación</button></div>
+            {clienteFiltrado && <div className="flex flex-wrap gap-2"><Link className="secondary-button" href={`${basePath}/clientes`}>Volver a clientes</Link><Link className="secondary-button" href={`${basePath}/asignaciones`}>Ver todas las asignaciones</Link></div>}
+            <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilters}>
+                <div className="min-w-0 flex-[1_1_12rem]"><label className={formLabelClassName} htmlFor="buscar-asignacion">Cliente o NIT</label><input id="buscar-asignacion" name="q" className={formControlClassName} maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente o NIT" /></div>
+                <div className="min-w-0 flex-[1_1_12rem]"><label className={formLabelClassName} htmlFor="filtro-aplicativo">Aplicativo</label><select id="filtro-aplicativo" name="aplicativo" className={formControlClassName} defaultValue={filters.aplicativo ?? ''}><option value="">Todos los aplicativos</option>{aplicativosFiltro.map((app) => <option key={app.AplicativoId} value={app.AplicativoId}>{app.Nombre || app.AplicativoId}{app.Estado !== 'A' ? ' (inactivo)' : ''}</option>)}</select></div>
+                <div className="min-w-0 flex-[1_1_9rem]"><label className={formLabelClassName} htmlFor="filtro-estado">Estado</label><select id="filtro-estado" name="estado" className={formControlClassName} defaultValue={filters.estado ?? ''}><option value="">Todos</option><option value="A">Activo</option><option value="I">Inactivo</option></select></div>
+                <button className="secondary-button" type="submit">Filtrar</button>
+                <Link className="secondary-button" href={`${basePath}/asignaciones${clienteFiltrado ? `?cliente=${encodeURIComponent(clienteFiltrado.ClienteId)}` : ''}`} onClick={() => setSearch('')}>Limpiar filtros</Link>
+            </form>
             {visible && <Modal title={editing ? 'Editar asignación' : 'Nueva asignación'} onClose={() => { if (!form.processing) { form.reset('Clave', 'ClaveAPI'); setVisible(false); } }}>
                 {form.errors.asignacion && <p className={`${formErrorClassName} mb-4`} role="alert">{form.errors.asignacion}</p>}
-                <ValidatedForm form={form} className="grid gap-4" onSubmit={submit}>
+                <ValidatedForm form={form} className="grid gap-4" onSubmitCapture={() => setAdvancedOpen(true)} onSubmit={submit}>
                     <p className={formHintClassName}>Los campos marcados con * son obligatorios.</p>
                     <fieldset className="form-section"><legend>Datos de la asignación</legend>
                     {editing ? <><div><span className={formLabelClassName}>Cliente</span><p className="text-sm">{editing.ClienteNombre || editing.ClienteId}</p></div><div><span className={formLabelClassName}>Aplicativo</span><p className="text-sm">{editing.AplicativoNombre || editing.AplicativoId}</p></div></> : <>
@@ -64,22 +85,24 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                     </>}
                     <div><label className={formLabelClassName} htmlFor="estado">Estado</label><ValidatedControl as="select" name="Estado" id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></ValidatedControl><ValidationError name="Estado" /></div>
                     </fieldset>
-                    {fieldGroups.map(([group, fields]) => <fieldset className="form-section" key={group}><legend>{group}</legend>
+                    <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
+                    <summary className="text-button cursor-pointer">Configuración adicional (opcional)</summary>
+                    <div className="mt-4 grid gap-4">{fieldGroups.map(([group, fields]) => <fieldset className="form-section" key={group}><legend>{group}</legend>
                         {fields.map(([key, title, maxLength, type]) => <div key={key}><label className={formLabelClassName} htmlFor={key}>{title}</label>
                             <ValidatedControl name={key} id={key} type={type || 'text'} autoComplete={type === 'password' ? 'new-password' : undefined} maxLength={maxLength || undefined} min={type === 'number' ? (key === 'NumUsuLic' ? 1 : -2147483648) : undefined} max={type === 'number' ? 2147483647 : undefined} step={type === 'number' ? 1 : undefined} value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} />
                             {editing && type === 'password' && <small className={formHintClassName}>Dejar vacío para conservar el valor actual.</small>}
                             <ValidationError name={key} />
                         </div>)}
-                    </fieldset>)}
+                    </fieldset>)}</div></details>
                     <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" type="submit" disabled={form.processing}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </ValidatedForm>
             </Modal>}
-            <section className="table-card"><div className="table-scroll"><table className="responsive-table"><thead><tr><th>Cliente</th><th>Aplicativo</th><th>Base de datos</th><th>Licencias</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-                {assignments.data.map((item) => <tr key={item.AplicativoClienteId}><td data-label="Cliente">{item.ClienteNombre || item.ClienteId}</td><td data-label="Aplicativo">{item.AplicativoNombre || item.AplicativoId}</td><td data-label="Base de datos">{item.BaseDatos || '—'}</td><td data-label="Licencias">{item.NumUsuLic ?? '—'}</td><td data-label="Estado"><StatusBadge status={item.Estado} /></td><td data-label="Acciones"><div className="table-actions"><button aria-label="Editar asignación" title="Editar" className="secondary-button table-action" type="button" onClick={() => open(item)}><Icon name="edit" className="size-4" /></button><Link aria-label="Administrar módulos" title="Módulos" className="secondary-button table-action" href={`${basePath}/asignaciones/${item.AplicativoClienteId}/modulos`}><Icon name="modules" className="size-4" /></Link><DeleteButton url={`${basePath}/asignaciones/${item.AplicativoClienteId}`} label="esta asignación" /></div></td></tr>)}
-            </tbody></table></div>{assignments.data.length === 0 && (assignments.total > 0 ? <EmptyState message="No hay asignaciones en esta página." /> : <EmptyState message="Aún no hay asignaciones." actionLabel="Crear primera asignación" onAction={() => open()} />)}
+            <section className="table-card"><div className="table-scroll"><table className="responsive-table"><thead><tr><th>Cliente</th><th>Aplicativo</th><th>Base de datos</th><th>Licencias</th><th>Módulos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+                {assignments.data.map((item) => <tr key={item.AplicativoClienteId}><td data-label="Cliente">{item.ClienteNombre || item.ClienteId}{item.ClienteNit && <small className={formHintClassName}>NIT: {item.ClienteNit}</small>}</td><td data-label="Aplicativo">{item.AplicativoNombre || item.AplicativoId}</td><td data-label="Base de datos">{item.BaseDatos || '—'}</td><td data-label="Licencias">{item.NumUsuLic ?? '—'}</td><td data-label="Módulos"><div className="grid gap-1"><span>{item.ModulosHabilitados} de {item.ModulosTotal} con acceso</span><Link className="text-button" href={`${basePath}/asignaciones/${item.AplicativoClienteId}/modulos${querySuffix}`}>Administrar módulos</Link></div></td><td data-label="Estado"><StatusBadge status={item.Estado} /></td><td data-label="Acciones"><div className="table-actions"><button aria-label="Editar asignación" title="Editar" className="secondary-button table-action" type="button" onClick={() => open(item)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/asignaciones/${item.AplicativoClienteId}${querySuffix}`} label="esta asignación" /></div></td></tr>)}
+            </tbody></table></div>{assignments.data.length === 0 && (assignments.total > 0 ? <EmptyState message="No hay asignaciones en esta página." /> : Object.keys(filters).length > 0 ? <EmptyState message="No se encontraron asignaciones con estos filtros." /> : <EmptyState message="Aún no hay asignaciones." actionLabel="Crear primera asignación" onAction={() => open()} />)}
                 <div className="pagination"><span>{assignments.total} registros · Página {assignments.current_page} de {assignments.last_page}</span><div>
-                    <button className="secondary-button" disabled={assignments.current_page <= 1} onClick={() => router.get(`${basePath}/asignaciones`, { page: assignments.current_page - 1 })}>Anterior</button>
-                    <button className="secondary-button" disabled={assignments.current_page >= assignments.last_page} onClick={() => router.get(`${basePath}/asignaciones`, { page: assignments.current_page + 1 })}>Siguiente</button>
+                    <button className="secondary-button" disabled={assignments.current_page <= 1} onClick={() => router.get(`${basePath}/asignaciones`, { ...filters, page: assignments.current_page - 1 })}>Anterior</button>
+                    <button className="secondary-button" disabled={assignments.current_page >= assignments.last_page} onClick={() => router.get(`${basePath}/asignaciones`, { ...filters, page: assignments.current_page + 1 })}>Siguiente</button>
                 </div></div>
             </section>
         </PanelLayout>

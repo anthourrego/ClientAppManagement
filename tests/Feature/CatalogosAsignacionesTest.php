@@ -227,4 +227,101 @@ class CatalogosAsignacionesTest extends TestCase
         $this->post('/asignaciones/1/modulos/1', ['activo' => false])->assertRedirect('/asignaciones/1/modulos');
         $this->assertDatabaseCount('ModuloAcceso', 0);
     }
+
+    public function test_assignment_filters_and_module_counts_match_the_selected_client(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert([
+            ['Nit' => 'ABC%12', 'Nombre' => 'Cliente Uno', 'Estado' => 'A'],
+            ['Nit' => 'ABCX12', 'Nombre' => 'Cliente Dos', 'Estado' => 'A'],
+        ]);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'I'],
+        ]);
+        DB::table('Modulo')->insert([
+            ['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Activo', 'Estado' => 'A'],
+            ['ModuloId' => 'MOD2', 'AplicativoId' => 'APP1', 'Nombre' => 'Inactivo', 'Estado' => 'I'],
+            ['ModuloId' => 'MOD3', 'AplicativoId' => 'APP2', 'Nombre' => 'Otro', 'Estado' => 'A'],
+        ]);
+        DB::table('AplicativoCliente')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP2', 'Estado' => 'I'],
+            ['ClienteId' => 2, 'AplicativoId' => 'APP1', 'Estado' => 'A'],
+        ]);
+        DB::table('ModuloAcceso')->insert([
+            ['AplicativoClienteId' => 1, 'ModuloId' => 'MOD2'],
+            ['AplicativoClienteId' => 3, 'ModuloId' => 'MOD1'],
+        ]);
+
+        $this->get('/asignaciones?q=%25&aplicativo=APP1&estado=A')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('assignments.total', 1)->where('assignments.data.0.ClienteNit', 'ABC%12')
+            ->where('assignments.data.0.ModulosTotal', 2)->where('assignments.data.0.ModulosHabilitados', 1));
+        $this->get('/asignaciones?q=Cliente+Dos')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('assignments.total', 1)->where('assignments.data.0.ClienteNit', 'ABCX12'));
+        $this->get('/asignaciones?cliente=1&aplicativo=APP2&estado=I')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('clienteFiltrado.ClienteId', 1)->where('assignments.total', 1)
+            ->where('assignments.data.0.ModulosTotal', 1)->where('assignments.data.0.ModulosHabilitados', 0)
+            ->where('aplicativosFiltro.0.Estado', 'I'));
+        $this->get('/asignaciones?cliente=999')->assertNotFound();
+        $this->get('/asignaciones?estado=X')->assertSessionHasErrors('estado');
+    }
+
+    public function test_assignment_filters_survive_pagination_and_module_updates(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        for ($i = 1; $i <= 16; $i++) {
+            $code = sprintf('APP%02d', $i);
+            DB::table('Aplicativo')->insert(['AplicativoId' => $code, 'Nombre' => $code, 'Estado' => 'A']);
+            DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => $code, 'Estado' => 'A']);
+        }
+        DB::table('Modulo')->insert(['ModuloId' => 'MOD1', 'AplicativoId' => 'APP01', 'Nombre' => 'Ventas', 'Estado' => 'A']);
+
+        $this->get('/asignaciones?cliente=1&estado=A')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('assignments.total', 16)
+            ->where('assignments.next_page_url', fn ($url) => str_contains($url, 'cliente=1') && str_contains($url, 'estado=A') && str_contains($url, 'page=2')));
+        $this->get('/asignaciones?cliente=1&estado=A&page=2')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('assignments.current_page', 2)->has('assignments.data', 1));
+        $this->get('/asignaciones/1/modulos?cliente=1&estado=A')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('filters.cliente', '1')->where('filters.estado', 'A')->where('modules.0.ModuloAccesoId', null));
+        $this->post('/asignaciones/1/modulos/1?cliente=1&estado=A', ['activo' => true])
+            ->assertRedirect('/asignaciones/1/modulos?cliente=1&estado=A');
+        $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => 1, 'ModuloId' => 'MOD1']);
+        $this->patch('/asignaciones/1?cliente=1&estado=A', ['Estado' => 'I'])
+            ->assertRedirect('/asignaciones?cliente=1&estado=A');
+        $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => 1, 'Estado' => 'I']);
+    }
+
+    public function test_new_assignment_keeps_customer_context_and_inactive_module_cannot_be_enabled(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
+        DB::table('Modulo')->insert(['ModuloId' => 'MOD1', 'AplicativoId' => 'APP1', 'Nombre' => 'Ventas', 'Estado' => 'I']);
+
+        $this->post('/asignaciones?cliente=1', ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'])
+            ->assertRedirect('/asignaciones?cliente=1');
+        $this->assertDatabaseHas('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        $this->post('/asignaciones/1/modulos/1?cliente=1', ['activo' => true])
+            ->assertSessionHasErrors(['modulo' => 'No se puede activar un módulo inactivo.']);
+        $this->assertDatabaseCount('ModuloAcceso', 0);
+    }
+
+    public function test_deleting_an_assignment_preserves_filters(): void
+    {
+        $this->login();
+        Schema::create('Usuario', function (Blueprint $table): void {
+            $table->increments('UsuarioId');
+            $table->integer('AplicativoClienteId')->nullable();
+        });
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A']);
+
+        $this->get('/asignaciones?cliente=1')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('assignments.data.0.ModulosTotal', 0)->where('assignments.data.0.ModulosHabilitados', 0));
+        $this->delete('/asignaciones/1?cliente=1')->assertRedirect('/asignaciones?cliente=1');
+        $this->assertDatabaseMissing('AplicativoCliente', ['AplicativoClienteId' => 1]);
+    }
 }

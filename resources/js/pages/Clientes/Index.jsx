@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import PanelLayout from '../../components/PanelLayout';
 import DeleteButton from '../../components/DeleteButton';
@@ -112,7 +112,7 @@ export default function Index({ name, basePath, clients, search }) {
                                     <td data-label="NIT">{client.Nit || '—'}</td>
                                     <td data-label="Nombre">{client.Nombre || '—'}</td>
                                     <td data-label="Estado"><StatusBadge status={client.Estado} /></td>
-                                    <td data-label="Acciones"><div className="table-actions"><button aria-label="Editar cliente" title="Editar" className="secondary-button table-action" type="button" onClick={() => openForm(client)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></div></td>
+                                    <td data-label="Acciones"><div className="table-actions"><Link className="secondary-button" href={`${basePath}/asignaciones?${new URLSearchParams({ cliente: client.ClienteId })}`} aria-label={`Ver asignaciones de ${client.Nombre || client.Nit || client.ClienteId}`}>Ver asignaciones</Link><button aria-label="Editar cliente" title="Editar" className="secondary-button table-action" type="button" onClick={() => openForm(client)}><Icon name="edit" className="size-4" /></button><DeleteButton url={`${basePath}/clientes/${client.ClienteId}`} label="este cliente" /></div></td>
                                 </tr>
                             ))}
                         </tbody>

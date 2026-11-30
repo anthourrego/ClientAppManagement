@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -17,22 +18,43 @@ class AsignacionController extends Controller
 {
     public function index(Request $request): Response
     {
+        $filters = $this->filters($request);
+        $cliente = isset($filters['cliente'])
+            ? DB::table('Cliente')->select('ClienteId', 'Nombre', 'Nit', 'Estado')->where('ClienteId', $filters['cliente'])->first()
+            : null;
+        abort_if(isset($filters['cliente']) && ! $cliente, 404);
         $assignments = DB::table('AplicativoCliente as ac')
             ->join('Cliente as c', 'c.ClienteId', '=', 'ac.ClienteId')
             ->join('Aplicativo as a', 'a.AplicativoId', '=', 'ac.AplicativoId')
-            ->select('ac.AplicativoClienteId', 'ac.ClienteId', 'ac.AplicativoId', 'ac.Proveedor', 'ac.Usuario', 'ac.BaseDatos', 'ac.DriverDB', 'ac.HostDB', 'ac.Estado', 'ac.NumUsuLic', 'ac.IcodeWubook', 'c.Nombre as ClienteNombre', 'a.Nombre as AplicativoNombre')
-            ->orderBy('c.Nombre')->orderBy('a.Nombre')->orderBy('ac.AplicativoClienteId')->paginate(15);
+            ->select('ac.AplicativoClienteId', 'ac.ClienteId', 'ac.AplicativoId', 'ac.Proveedor', 'ac.Usuario', 'ac.BaseDatos', 'ac.DriverDB', 'ac.HostDB', 'ac.Estado', 'ac.NumUsuLic', 'ac.IcodeWubook', 'c.Nombre as ClienteNombre', 'c.Nit as ClienteNit', 'a.Nombre as AplicativoNombre')
+            ->selectSub(DB::table('Modulo as m')->selectRaw('count(*)')->whereColumn('m.AplicativoId', 'ac.AplicativoId'), 'ModulosTotal')
+            ->selectSub(DB::table('ModuloAcceso as ma')->join('Modulo as m', 'm.ModuloId', '=', 'ma.ModuloId')
+                ->selectRaw('count(*)')->whereColumn('ma.AplicativoClienteId', 'ac.AplicativoClienteId')
+                ->whereColumn('m.AplicativoId', 'ac.AplicativoId'), 'ModulosHabilitados')
+            ->when(isset($filters['cliente']), fn ($query) => $query->where('ac.ClienteId', $filters['cliente']))
+            ->when(isset($filters['aplicativo']), fn ($query) => $query->where('ac.AplicativoId', $filters['aplicativo']))
+            ->when(isset($filters['estado']), fn ($query) => $query->where('ac.Estado', $filters['estado']))
+            ->when(isset($filters['q']), function ($query) use ($filters): void {
+                $pattern = '%'.str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $filters['q']).'%';
+                $query->where(fn ($query) => $query->whereRaw("c.Nombre LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("c.Nit LIKE ? ESCAPE '!'", [$pattern]));
+            })
+            ->orderBy('c.Nombre')->orderBy('a.Nombre')->orderBy('ac.AplicativoClienteId')->paginate(15)->appends($filters);
 
         return Inertia::render('Asignaciones/Index', [
             'name' => $request->user()->name,
             'assignments' => $assignments,
+            'filters' => $filters,
+            'clienteFiltrado' => $cliente,
             'clientes' => DB::table('Cliente')->where('Estado', 'A')->select('ClienteId', 'Nit', 'Nombre')->orderBy('Nombre')->get(),
             'aplicativos' => DB::table('Aplicativo')->where('Estado', 'A')->select('AplicativoId', 'Nombre')->orderBy('Nombre')->get(),
+            'aplicativosFiltro' => DB::table('Aplicativo')->select('AplicativoId', 'Nombre', 'Estado')->orderBy('Nombre')->get(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $filters = $this->filters($request);
         $rules = $this->rules();
         $rules['ClienteId'] = ['required', 'integer', Rule::exists('Cliente', 'ClienteId')->where('Estado', 'A')];
         $rules['AplicativoId'] = [
@@ -47,20 +69,22 @@ class AsignacionController extends Controller
         $data['FechaRegistro'] = DB::raw('CURRENT_TIMESTAMP');
         $this->save(fn () => DB::table('AplicativoCliente')->insert($data));
 
-        return redirect()->route('asignaciones.index')->with('success', 'Aplicativo asignado correctamente.');
+        return redirect()->route('asignaciones.index', $filters)->with('success', 'Aplicativo asignado correctamente.');
     }
 
     public function update(Request $request, int $id): RedirectResponse
     {
+        $filters = $this->filters($request);
         abort_unless(DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)->exists(), 404);
         $data = $this->prepareSecrets($request->validate($this->rules(), $this->messages()));
         abort_if($this->save(fn () => DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)->update($data)) === 0, 404);
 
-        return redirect()->route('asignaciones.index')->with('success', 'Asignación actualizada correctamente.');
+        return redirect()->route('asignaciones.index', $filters)->with('success', 'Asignación actualizada correctamente.');
     }
 
     public function modules(Request $request, int $id): Response
     {
+        $filters = $this->filters($request);
         $assignment = DB::table('AplicativoCliente as ac')
             ->join('Cliente as c', 'c.ClienteId', '=', 'ac.ClienteId')
             ->join('Aplicativo as a', 'a.AplicativoId', '=', 'ac.AplicativoId')
@@ -80,11 +104,13 @@ class AsignacionController extends Controller
             'name' => $request->user()->name,
             'assignment' => $assignment,
             'modules' => $modules,
+            'filters' => $filters,
         ]);
     }
 
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
+        $filters = $this->filters($request);
         RelatedRecords::delete(function () use ($id): void {
             DB::transaction(function () use ($id): void {
                 $assignment = DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)->lockForUpdate()->first();
@@ -97,11 +123,12 @@ class AsignacionController extends Controller
             });
         });
 
-        return redirect()->route('asignaciones.index')->with('success', 'Asignación eliminada correctamente.');
+        return redirect()->route('asignaciones.index', $filters)->with('success', 'Asignación eliminada correctamente.');
     }
 
     public function updateModule(Request $request, int $id, int $moduleId): RedirectResponse
     {
+        $filters = $this->filters($request);
         $data = $request->validate(['activo' => ['required', 'boolean']]);
         DB::transaction(function () use ($id, $moduleId, $data): void {
             $module = DB::table('Modulo')->where('Id', $moduleId)->lockForUpdate()->first();
@@ -123,7 +150,23 @@ class AsignacionController extends Controller
             }
         });
 
-        return redirect()->route('asignaciones.modulos', $id)->with('success', 'Acceso actualizado correctamente.');
+        return redirect()->route('asignaciones.modulos', ['id' => $id, ...$filters])->with('success', 'Acceso actualizado correctamente.');
+    }
+
+    private function filters(Request $request): array
+    {
+        $filters = Validator::make($request->query(), [
+            'q' => ['nullable', 'string', 'max:100'],
+            'cliente' => ['nullable', 'integer', 'min:1'],
+            'aplicativo' => ['nullable', 'string', 'max:15'],
+            'estado' => ['nullable', Rule::in(['A', 'I'])],
+        ])->validate();
+
+        if (isset($filters['q'])) {
+            $filters['q'] = trim($filters['q']);
+        }
+
+        return array_filter($filters, fn ($value) => $value !== null && $value !== '');
     }
 
     private function rules(): array
