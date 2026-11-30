@@ -177,8 +177,8 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                 <div className="min-w-0 flex-[1_1_12rem]"><label className={formLabelClassName} htmlFor="filtro-aplicativo">Aplicativo</label><select id="filtro-aplicativo" name="aplicativo" className={formControlClassName} defaultValue={filters.aplicativo ?? ''}><option value="">Todos los aplicativos</option>{aplicativosFiltro.map((app) => <option key={app.AplicativoId} value={app.AplicativoId}>{app.Nombre || app.AplicativoId}{app.Estado !== 'A' ? ' (inactivo)' : ''}</option>)}</select></div>
                 <div className="min-w-0 flex-[1_1_9rem]"><label className={formLabelClassName} htmlFor="filtro-estado">Estado</label><select id="filtro-estado" name="estado" className={formControlClassName} defaultValue={filters.estado ?? ''}><option value="">Todos</option><option value="A">Activo</option><option value="I">Inactivo</option></select></div>
                 <div className="flex max-w-full shrink-0 flex-wrap gap-3">
-                    <button className="secondary-button" type="submit">Filtrar</button>
-                    <Link className="secondary-button" href={`${basePath}/asignaciones${clienteFiltrado ? `?cliente=${encodeURIComponent(clienteFiltrado.ClienteId)}` : ''}`} onClick={() => setSearch('')}>Limpiar filtros</Link>
+                    <button aria-label="Filtrar" title="Filtrar" className="secondary-button table-action" type="submit"><Icon name="filter" className="size-5" /></button>
+                    <Link aria-label="Limpiar filtros" title="Limpiar filtros" className="secondary-button table-action" href={`${basePath}/asignaciones${clienteFiltrado ? `?cliente=${encodeURIComponent(clienteFiltrado.ClienteId)}` : ''}`} onClick={() => setSearch('')}><Icon name="refresh" className="size-5" /></Link>
                 </div>
             </form>
             {visible && <Modal title={editing ? 'Editar asignación' : 'Nueva asignación'} onClose={() => { if (!form.processing) { form.reset('Clave', 'ClaveAPI'); setVisible(false); } }}>
