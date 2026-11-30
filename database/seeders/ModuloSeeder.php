@@ -29,7 +29,7 @@ class ModuloSeeder extends Seeder
             ['SGSST', 'GESTION_EMP', 'Sistema de Gestión de Seguridad y Salud en el Trabajo'],
             ['WOMS', 'WOMS', 'WOMS'],
             ['CLUBAPP', 'CLUBAPP', 'Club'],
-            ['WebClub', 'WebClub', 'Club Web'],
+            ['WebClub', 'WebClub', 'Cocora A&B'],
             ['AUTOGEST', 'GESTION_EMP', 'Autogestión'],
             ['FLOWTRACK', 'FLOWTRACK', 'FLOWTRACK'],
             ['SARLAFT', 'GESTION_EMP', 'Sistema de Administración del Riesgo de Lavado de Activos y de la Financiación Terrorista'],

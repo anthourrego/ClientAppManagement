@@ -22,7 +22,7 @@ class AplicativoSeeder extends Seeder
             ['SGAV', 'Sistema de Gestión Alojamiento Vehicular'],
             ['WOMS', 'Work Order Management Software'],
             ['CLUBAPP', 'Club Web App'],
-            ['WebClub', 'Club Web'],
+            ['WebClub', 'Cocora A&B'],
             ['FLOWTRACK', 'Seguimiento del flujo de producción'],
             ['TemparioAPP', 'Tempario App'],
         ];

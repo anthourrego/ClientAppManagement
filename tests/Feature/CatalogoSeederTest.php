@@ -53,6 +53,8 @@ class CatalogoSeederTest extends TestCase
         $this->assertDatabaseCount('Aplicativo', 15);
         $this->assertDatabaseCount('Modulo', 23);
         $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'WebClub', 'Nombre' => 'Cocora A&B']);
+        $this->assertDatabaseHas('Modulo', ['ModuloId' => 'WebClub', 'AplicativoId' => 'WebClub', 'Nombre' => 'Cocora A&B']);
         $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'CLUB_APP', 'Nombre' => 'Nombre personalizado', 'Estado' => 'I']);
         $this->assertDatabaseHas('Modulo', ['ModuloId' => 'GASTO', 'AplicativoId' => 'GESTION_EMP', 'Nombre' => 'Módulo personalizado', 'Estado' => 'I']);
         $this->assertDatabaseHas('Modulo', ['ModuloId' => 'SGAPP', 'AplicativoId' => 'SGAV', 'Estado' => 'A']);
