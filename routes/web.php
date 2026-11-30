@@ -32,6 +32,7 @@ Route::middleware(['auth', EnsureActiveUser::class])->group(function () {
     }
     Route::get('/asignaciones', [AsignacionController::class, 'index'])->name('asignaciones.index');
     Route::post('/asignaciones', [AsignacionController::class, 'store'])->name('asignaciones.store');
+    Route::post('/asignaciones/probar-conexion', [AsignacionController::class, 'testConnection'])->middleware('throttle:10,1')->name('asignaciones.probar-conexion');
     Route::get('/clientes/{id}/ultima-conexion', [AsignacionController::class, 'latestConnection'])->whereNumber('id')->name('clientes.ultima-conexion');
     Route::patch('/asignaciones/{id}', [AsignacionController::class, 'update'])->whereNumber('id')->name('asignaciones.update');
     Route::delete('/asignaciones/{id}', [AsignacionController::class, 'destroy'])->whereNumber('id')->name('asignaciones.destroy');

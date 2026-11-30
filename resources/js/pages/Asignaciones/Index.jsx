@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PanelLayout from '../../components/PanelLayout';
@@ -92,13 +92,27 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
     const [loadingConnection, setLoadingConnection] = useState(false);
     const [connectionError, setConnectionError] = useState('');
     const [connectionOrigin, setConnectionOrigin] = useState(null);
+    const [testResult, setTestResult] = useState(null);
+    const testVersion = useRef(0);
     const form = useForm(initial);
+    const connectionTest = useHttp({});
     const query = new URLSearchParams(filters).toString();
     const querySuffix = query ? `?${query}` : '';
 
     useEffect(() => {
         setModuleCounts({});
     }, [assignments]);
+
+    useEffect(() => {
+        testVersion.current += 1;
+        connectionTest.cancel();
+        setTestResult(null);
+    }, [visible, editing, form.data.ClienteId, form.data.ClaveOrigenId, form.data.DriverDB, form.data.HostDB, form.data.BaseDatos, form.data.Usuario, form.data.Clave]);
+
+    useEffect(() => () => {
+        testVersion.current += 1;
+        connectionTest.cancel();
+    }, []);
 
     useEffect(() => {
         if (!visible || editing) return;
@@ -156,6 +170,37 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
         const options = { onSuccess: () => setVisible(false), onFinish: () => { form.reset('Clave', 'ClaveAPI'); setPasswordVisible(false); } };
         if (editing) form.patch(`${basePath}/asignaciones/${editing.AplicativoClienteId}${querySuffix}`, options);
         else form.post(`${basePath}/asignaciones${querySuffix}`, options);
+    }
+
+    function testConnection() {
+        const version = ++testVersion.current;
+        let cancelled = false;
+        let handled = false;
+        setTestResult(null);
+        connectionTest.transform(() => ({
+            ClienteId: editing?.ClienteId || form.data.ClienteId,
+            OrigenId: editing?.AplicativoClienteId || form.data.ClaveOrigenId,
+            DriverDB: form.data.DriverDB,
+            HostDB: form.data.HostDB,
+            BaseDatos: form.data.BaseDatos,
+            Usuario: form.data.Usuario,
+            Clave: form.data.Clave,
+        }));
+        connectionTest.post(`${basePath}/asignaciones/probar-conexion`, {
+            onSuccess: ({ message }) => {
+                if (version === testVersion.current) setTestResult({ success: true, message });
+            },
+            onError: (errors) => {
+                if (version === testVersion.current) setTestResult({ success: false, message: errors.conexion || errors.Clave || errors.HostDB || errors.BaseDatos || errors.DriverDB || errors.Usuario || 'Verifica los datos de conexión ingresados.' });
+            },
+            onCancel: () => { cancelled = true; },
+            onHttpException: (response) => {
+                handled = true;
+                if (version === testVersion.current) setTestResult({ success: false, message: response.status === 429 ? 'Demasiados intentos. Espera un momento y vuelve a probar.' : 'No se pudo realizar la prueba. Verifica tu sesión e inténtalo nuevamente.' });
+            },
+        }).catch(() => {
+            if (!cancelled && !handled && version === testVersion.current) setTestResult({ success: false, message: 'No se pudo realizar la prueba. Verifica tu conexión e inténtalo nuevamente.' });
+        });
     }
 
     function applyFilters(event) {
@@ -234,6 +279,12 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                             <ValidationError name={key} />
                             {key === 'Clave' && <ValidationError name="ClaveOrigenId" />}
                         </div>)}
+                        {group === 'Conexión de base de datos' && <>
+                            <button className="secondary-button justify-self-start gap-2" type="button" disabled={connectionTest.processing || form.processing || loadingConnection} onClick={testConnection}>
+                                <Icon name="refresh" className="size-4 shrink-0" />{connectionTest.processing ? 'Probando conexión…' : 'Probar conexión'}
+                            </button>
+                            {testResult && <p className={`rounded-lg border-t-4 px-4 py-3 text-sm text-[var(--text)] shadow-sm ring-1 ring-[var(--border)] ${testResult.success ? 'border-t-prosof-olive bg-prosof-lime/20' : 'border-t-[var(--form-error)] bg-red-500/15'}`} role={testResult.success ? 'status' : 'alert'}>{testResult.message}</p>}
+                        </>}
                     </fieldset>)}</div>
                     <div className="mt-1 flex flex-wrap justify-end gap-2.5"><button className="secondary-button gap-2" type="button" disabled={form.processing} onClick={() => { form.reset('Clave', 'ClaveAPI'); setVisible(false); }}><Icon name="close" className="size-4 shrink-0" />Cancelar</button><button className="primary-button gap-2" type="submit" disabled={form.processing || loadingConnection}><Icon name="save" className="size-4 shrink-0" />Guardar</button></div>
                 </ValidatedForm>

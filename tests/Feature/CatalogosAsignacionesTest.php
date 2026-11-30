@@ -3,9 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Connectors\ConnectionFactory;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CatalogosAsignacionesTest extends TestCase
@@ -99,6 +104,169 @@ class CatalogosAsignacionesTest extends TestCase
             $this->post($path, [])->assertRedirect('/login');
         }
         $this->get('/clientes/1/ultima-conexion')->assertRedirect('/login');
+        $this->post('/asignaciones/probar-conexion')->assertRedirect('/login');
+    }
+
+    #[DataProvider('connectionDrivers')]
+    public function test_connection_can_be_tested_without_saving_an_assignment(string $driver, string $host, string $expectedHost, int $port): void
+    {
+        if ($driver === 'sqlsrv' && ! in_array('sqlsrv', \PDO::getAvailableDrivers(), true)) {
+            $this->markTestSkipped('El controlador PDO SQL Server no está disponible.');
+        }
+        $this->login();
+        $connection = Mockery::mock(Connection::class);
+        $connection->shouldReceive('getPdo')->once();
+        $connection->shouldReceive('disconnect')->once();
+        $this->mock(ConnectionFactory::class)->shouldReceive('make')->once()
+            ->with(Mockery::on(fn ($config) => $config['driver'] === $driver
+                && $config['host'] === $expectedHost && $config['port'] === $port
+                && $config['database'] === 'base' && $config['username'] === 'usuario'
+                && $config['password'] === 'secreto-prueba'
+                && ($driver === 'mysql'
+                    ? $config['options'][\PDO::ATTR_TIMEOUT] === 5 && $config['use_db_after_connecting'] === false
+                    : $config['login_timeout'] === 5
+                        && $config['encrypt'] === config('database.connections.sqlsrv.encrypt')
+                        && $config['trust_server_certificate'] === config('database.connections.sqlsrv.trust_server_certificate'))))
+            ->andReturn($connection);
+
+        $this->postJson('/asignaciones/probar-conexion', [...$this->connectionData(), 'DriverDB' => $driver, 'HostDB' => $host])
+            ->assertOk()->assertExactJson(['message' => 'Conexión exitosa.']);
+
+        $this->assertDatabaseCount('AplicativoCliente', 0);
+    }
+
+    public static function connectionDrivers(): array
+    {
+        return [
+            'MySQL' => ['mysql', 'servidor:3307', 'servidor', 3307],
+            'SQL Server' => ['sqlsrv', 'servidor,1433', 'servidor', 1433],
+            'instancia SQL Server' => ['sqlsrv', 'servidor\\INSTANCIA,1433', 'servidor\\INSTANCIA', 1433],
+        ];
+    }
+
+    public function test_connection_uses_the_matching_clients_saved_password_without_returning_it(): void
+    {
+        $this->login();
+        $sourceId = DB::table('AplicativoCliente')->insertGetId([
+            ...$this->connectionData(), 'DriverDB' => 'mysql', 'ClienteId' => 1, 'AplicativoId' => 'APP1',
+        ], 'AplicativoClienteId');
+        $connection = Mockery::mock(Connection::class);
+        $connection->shouldReceive('getPdo')->once();
+        $connection->shouldReceive('disconnect')->once();
+        $this->mock(ConnectionFactory::class)->shouldReceive('make')->once()
+            ->with(Mockery::on(fn ($config) => $config['password'] === 'secreto-prueba'))
+            ->andReturn($connection);
+
+        $this->postJson('/asignaciones/probar-conexion', [
+            ...$this->connectionData(), 'DriverDB' => 'mysql', 'Clave' => '', 'ClienteId' => 1, 'OrigenId' => $sourceId,
+        ])->assertOk()->assertExactJson(['message' => 'Conexión exitosa.'])->assertDontSee('secreto-prueba');
+
+        $this->assertDatabaseCount('AplicativoCliente', 1);
+    }
+
+    #[DataProvider('changedConnectionFields')]
+    public function test_saved_password_is_not_used_for_a_different_client_or_connection(string $field, mixed $value): void
+    {
+        $this->login();
+        $sourceId = DB::table('AplicativoCliente')->insertGetId([
+            ...$this->connectionData(), 'DriverDB' => 'mysql', 'ClienteId' => 1, 'AplicativoId' => 'APP1',
+        ], 'AplicativoClienteId');
+        $this->mock(ConnectionFactory::class)->shouldNotReceive('make');
+
+        $this->postJson('/asignaciones/probar-conexion', [
+            ...$this->connectionData(), 'DriverDB' => 'mysql', 'Clave' => '', 'ClienteId' => 1, 'OrigenId' => $sourceId, $field => $value,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['Clave'])
+            ->assertJsonPath('errors.Clave.0', 'Ingresa la contraseña para probar esta conexión.');
+    }
+
+    public function test_new_password_can_be_used_after_changing_the_saved_connection(): void
+    {
+        $this->login();
+        $sourceId = DB::table('AplicativoCliente')->insertGetId([
+            ...$this->connectionData(), 'DriverDB' => 'mysql', 'ClienteId' => 1, 'AplicativoId' => 'APP1',
+        ], 'AplicativoClienteId');
+        $connection = Mockery::mock(Connection::class);
+        $connection->shouldReceive('getPdo')->once();
+        $connection->shouldReceive('disconnect')->once();
+        $this->mock(ConnectionFactory::class)->shouldReceive('make')->once()
+            ->with(Mockery::on(fn ($config) => $config['password'] === 'nueva-clave' && $config['host'] === 'otro-servidor'))
+            ->andReturn($connection);
+
+        $this->postJson('/asignaciones/probar-conexion', [
+            ...$this->connectionData(), 'DriverDB' => 'mysql', 'HostDB' => 'otro-servidor',
+            'Clave' => 'nueva-clave', 'ClienteId' => 1, 'OrigenId' => $sourceId,
+        ])->assertOk()->assertExactJson(['message' => 'Conexión exitosa.']);
+
+        $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => $sourceId, 'Clave' => 'secreto-prueba']);
+    }
+
+    public static function changedConnectionFields(): array
+    {
+        return [
+            'cliente' => ['ClienteId', 2],
+            'servidor' => ['HostDB', 'otro-servidor'],
+            'base de datos' => ['BaseDatos', 'otra_base'],
+            'usuario' => ['Usuario', 'otro'],
+            'controlador' => ['DriverDB', 'sqlsrv'],
+            'origen inexistente' => ['OrigenId', 999],
+        ];
+    }
+
+    #[DataProvider('invalidConnectionFields')]
+    public function test_invalid_connection_values_are_rejected_before_connecting(string $field, string $value): void
+    {
+        $this->login();
+        $this->mock(ConnectionFactory::class)->shouldNotReceive('make');
+
+        $this->postJson('/asignaciones/probar-conexion', [...$this->connectionData(), 'DriverDB' => 'mysql', $field => $value])
+            ->assertUnprocessable()->assertJsonValidationErrors([$field]);
+    }
+
+    public static function invalidConnectionFields(): array
+    {
+        return [
+            'controlador' => ['DriverDB', 'sqlite'],
+            'inyección en servidor' => ['HostDB', 'servidor;port=80'],
+            'puerto inválido' => ['HostDB', 'servidor:65536'],
+            'inyección en base' => ['BaseDatos', 'base;host=otro'],
+            'base con acento grave' => ['BaseDatos', 'base`'],
+        ];
+    }
+
+    public function test_connection_failure_does_not_expose_driver_error_or_credentials(): void
+    {
+        $this->login();
+        $connection = Mockery::mock(Connection::class);
+        $connection->shouldReceive('getPdo')->once()->andThrow(new \PDOException('Error con secreto-prueba y servidor privado'));
+        $this->mock(ConnectionFactory::class)->shouldReceive('make')->once()->andReturn($connection);
+        Log::shouldReceive('warning')->once()->with('Falló la prueba de conexión a la base de datos.', ['driver' => 'mysql', 'sqlstate' => null]);
+
+        $this->postJson('/asignaciones/probar-conexion', [...$this->connectionData(), 'DriverDB' => 'mysql'])
+            ->assertUnprocessable()->assertJsonPath('errors.conexion.0', 'No se pudo conectar. Verifica los datos, las credenciales y el acceso al servidor.')
+            ->assertDontSee('secreto-prueba')->assertDontSee('servidor privado');
+    }
+
+    public function test_connection_tests_are_rate_limited(): void
+    {
+        $this->login();
+        $this->mock(ConnectionFactory::class)->shouldNotReceive('make');
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->postJson('/asignaciones/probar-conexion', [])->assertUnprocessable();
+        }
+        $this->postJson('/asignaciones/probar-conexion', [])->assertTooManyRequests();
+    }
+
+    public function test_missing_connection_fields_return_readable_messages(): void
+    {
+        $this->login();
+        $this->mock(ConnectionFactory::class)->shouldNotReceive('make');
+
+        $this->postJson('/asignaciones/probar-conexion', ['DriverDB' => 'mysql'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.HostDB.0', 'El campo servidor de base de datos es obligatorio.')
+            ->assertJsonPath('errors.BaseDatos.0', 'El campo base de datos es obligatorio.')
+            ->assertJsonPath('errors.Usuario.0', 'El campo usuario de base de datos es obligatorio.');
     }
 
     public function test_catalogs_validate_codes_and_module_parent(): void

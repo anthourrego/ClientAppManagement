@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\RelatedRecords;
+use Illuminate\Database\Connectors\ConnectionFactory;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -69,6 +70,91 @@ class AsignacionController extends Controller
             ->first();
 
         return response()->json(['connection' => $connection])->header('Cache-Control', 'no-store');
+    }
+
+    public function testConnection(Request $request, ConnectionFactory $factory): JsonResponse
+    {
+        $data = $request->validate([
+            'DriverDB' => ['required', 'string', Rule::in(['sqlsrv', 'mysql'])],
+            'HostDB' => ['required', 'string', 'max:30'],
+            'BaseDatos' => ['required', 'string', 'max:80', 'regex:/\A[^;`\x00-\x1F\x7F]+\z/u'],
+            'Usuario' => ['required', 'string', 'max:50'],
+            'Clave' => ['nullable', 'string', 'max:50'],
+            'ClienteId' => ['nullable', 'integer'],
+            'OrigenId' => ['nullable', 'integer'],
+        ], [
+            ...$this->messages(),
+            'DriverDB.in' => 'Selecciona un controlador de base de datos válido.',
+            'BaseDatos.regex' => 'El nombre de la base de datos contiene caracteres no válidos.',
+        ], [
+            'DriverDB' => 'controlador de base de datos',
+            'HostDB' => 'servidor de base de datos',
+            'BaseDatos' => 'base de datos',
+            'Usuario' => 'usuario de base de datos',
+            'Clave' => 'contraseña de base de datos',
+        ]);
+
+        $hostPattern = $data['DriverDB'] === 'sqlsrv'
+            ? '/\A(?<host>[a-zA-Z0-9._-]+(?:\\\\[a-zA-Z0-9._-]+)?|\[[a-fA-F0-9:]+\])(?:[,:](?<port>[0-9]{1,5}))?\z/'
+            : '/\A(?<host>[a-zA-Z0-9._-]+|\[[a-fA-F0-9:]+\])(?::(?<port>[0-9]{1,5}))?\z/';
+        if (! preg_match($hostPattern, $data['HostDB'], $server)
+            || (isset($server['port']) && ((int) $server['port'] < 1 || (int) $server['port'] > 65535))) {
+            throw ValidationException::withMessages(['HostDB' => 'El servidor o puerto de conexión no es válido.']);
+        }
+
+        $password = $data['Clave'] ?? null;
+        if (blank($password)) {
+            $source = isset($data['ClienteId'], $data['OrigenId'])
+                ? DB::table('AplicativoCliente')->where('ClienteId', $data['ClienteId'])
+                    ->where('AplicativoClienteId', $data['OrigenId'])
+                    ->first(['Clave', 'HostDB', 'BaseDatos', 'Usuario', 'DriverDB'])
+                : null;
+            if (! $source || blank($source->Clave)
+                || $source->HostDB !== $data['HostDB'] || $source->BaseDatos !== $data['BaseDatos']
+                || $source->Usuario !== $data['Usuario'] || $source->DriverDB !== $data['DriverDB']) {
+                throw ValidationException::withMessages(['Clave' => 'Ingresa la contraseña para probar esta conexión.']);
+            }
+            $password = $source->Clave;
+        }
+
+        $config = [
+            'driver' => $data['DriverDB'],
+            'host' => $server['host'],
+            'database' => $data['BaseDatos'],
+            'username' => $data['Usuario'],
+            'password' => $password,
+            'prefix' => '',
+        ];
+        if (isset($server['port'])) {
+            $config['port'] = (int) $server['port'];
+        }
+        if ($data['DriverDB'] === 'sqlsrv') {
+            $config['login_timeout'] = 5;
+            $config['encrypt'] = config('database.connections.sqlsrv.encrypt');
+            $config['trust_server_certificate'] = config('database.connections.sqlsrv.trust_server_certificate');
+        } else {
+            $config['options'] = [\PDO::ATTR_TIMEOUT => 5];
+            $config['use_db_after_connecting'] = false;
+        }
+
+        if ($data['DriverDB'] === 'sqlsrv' && ! in_array('sqlsrv', \PDO::getAvailableDrivers(), true)) {
+            Log::warning('La prueba de conexión requiere el controlador PDO SQL Server.');
+            throw ValidationException::withMessages(['conexion' => 'El servidor no tiene disponible el controlador necesario para probar conexiones SQL Server.']);
+        }
+
+        try {
+            $connection = $factory->make($config);
+            $connection->getPdo();
+            $connection->disconnect();
+        } catch (\PDOException $exception) {
+            Log::warning('Falló la prueba de conexión a la base de datos.', [
+                'driver' => $data['DriverDB'],
+                'sqlstate' => preg_match('/\A[A-Z0-9]{5}\z/', (string) $exception->getCode()) ? $exception->getCode() : null,
+            ]);
+            throw ValidationException::withMessages(['conexion' => 'No se pudo conectar. Verifica los datos, las credenciales y el acceso al servidor.']);
+        }
+
+        return response()->json(['message' => 'Conexión exitosa.']);
     }
 
     public function store(Request $request): RedirectResponse
