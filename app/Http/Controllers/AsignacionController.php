@@ -57,14 +57,29 @@ class AsignacionController extends Controller
         ]);
     }
 
+    public function latestConnection(int $id): JsonResponse
+    {
+        abort_unless(DB::table('Cliente')->where('ClienteId', $id)->where('Estado', 'A')->exists(), 404);
+        $connection = DB::table('AplicativoCliente as ac')
+            ->leftJoin('Aplicativo as a', 'a.AplicativoId', '=', 'ac.AplicativoId')
+            ->where('ac.ClienteId', $id)
+            ->orderByDesc('ac.AplicativoClienteId')
+            ->select('ac.AplicativoClienteId', 'ac.Proveedor', 'ac.Usuario', 'ac.BaseDatos', 'ac.DriverDB', 'ac.HostDB', 'a.Nombre as AplicativoNombre', 'ac.AplicativoId')
+            ->selectRaw(self::HAS_PASSWORD_SQL)
+            ->first();
+
+        return response()->json(['connection' => $connection])->header('Cache-Control', 'no-store');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $filters = $this->filters($request);
         if (is_string($request->input('AplicativoId'))) {
             $request->merge(['AplicativoId' => [$request->input('AplicativoId')]]);
         }
-        $rules = $this->rules();
+        $rules = $this->rules($request->filled('ClaveOrigenId'));
         $rules['ClienteId'] = ['required', 'integer', Rule::exists('Cliente', 'ClienteId')->where('Estado', 'A')];
+        $rules['ClaveOrigenId'] = ['nullable', 'integer', Rule::exists('AplicativoCliente', 'AplicativoClienteId')->where('ClienteId', $request->integer('ClienteId', strict: true))];
         $rules['AplicativoId'] = ['required', 'array', 'min:1'];
         $rules['AplicativoId.*'] = [
             'required', 'string', 'max:15', 'distinct:ignore_case',
@@ -77,6 +92,7 @@ class AsignacionController extends Controller
             'AplicativoId.min' => 'Selecciona al menos un aplicativo.',
             'AplicativoId.*.distinct' => 'No puedes seleccionar un aplicativo más de una vez.',
             'AplicativoId.*.exists' => 'Uno de los aplicativos seleccionados no existe o está inactivo.',
+            'ClaveOrigenId.exists' => 'La contraseña anterior ya no está disponible. Ingresa una nueva contraseña.',
         ]);
         $applications = $data['AplicativoId'];
         $existing = DB::table('AplicativoCliente')
@@ -89,11 +105,20 @@ class AsignacionController extends Controller
         if ($existing->isNotEmpty()) {
             throw ValidationException::withMessages(['AplicativoId' => 'Ya están asignados a este cliente: '.$existing->join(', ').'.']);
         }
-        unset($data['AplicativoId']);
+        $passwordSourceId = $data['ClaveOrigenId'] ?? null;
+        unset($data['AplicativoId'], $data['ClaveOrigenId']);
         $data = $this->prepareSecrets($data);
         $data['FechaRegistro'] = DB::raw('CURRENT_TIMESTAMP');
         sort($applications, SORT_STRING);
-        $this->save(fn () => DB::transaction(function () use ($data, $applications): void {
+        $this->save(fn () => DB::transaction(function () use ($data, $applications, $passwordSourceId): void {
+            if (! isset($data['Clave']) && $passwordSourceId !== null) {
+                $source = DB::table('AplicativoCliente')->where('AplicativoClienteId', $passwordSourceId)
+                    ->where('ClienteId', $data['ClienteId'])->lockForUpdate()->first(['Clave']);
+                if (! $source || blank($source->Clave)) {
+                    throw ValidationException::withMessages(['Clave' => 'La contraseña anterior ya no está disponible. Ingresa una nueva contraseña.']);
+                }
+                $data['Clave'] = $source->Clave;
+            }
             foreach ($applications as $application) {
                 $modules = DB::table('Modulo')->where('AplicativoId', $application)
                     ->limit(2)->lockForUpdate()->get(['ModuloId', 'Estado']);

@@ -98,6 +98,7 @@ class CatalogosAsignacionesTest extends TestCase
             $this->get($path)->assertRedirect('/login');
             $this->post($path, [])->assertRedirect('/login');
         }
+        $this->get('/clientes/1/ultima-conexion')->assertRedirect('/login');
     }
 
     public function test_catalogs_validate_codes_and_module_parent(): void
@@ -339,6 +340,77 @@ class CatalogosAsignacionesTest extends TestCase
         $this->assertDatabaseCount('AplicativoCliente', 3);
         $this->assertDatabaseMissing('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP2']);
         $this->assertDatabaseCount('ModuloAcceso', 0);
+    }
+
+    public function test_latest_connection_is_scoped_to_the_client_and_excludes_secrets(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert([
+            ['ClienteId' => 1, 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['ClienteId' => 2, 'Nombre' => 'Dos', 'Estado' => 'A'],
+            ['ClienteId' => 3, 'Nombre' => 'Sin asignaciones', 'Estado' => 'A'],
+            ['ClienteId' => 4, 'Nombre' => 'Inactivo', 'Estado' => 'I'],
+        ]);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Anterior', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Último', 'Estado' => 'A'],
+        ]);
+        DB::table('AplicativoCliente')->insert([
+            [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP1', 'ClaveAPI' => 'api-anterior'],
+            [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP2', 'HostDB' => 'ultimo-servidor', 'ClaveAPI' => 'api-secreta'],
+            [...$this->connectionData(), 'ClienteId' => 2, 'AplicativoId' => 'APP1', 'HostDB' => 'otro-cliente', 'ClaveAPI' => 'otra-api'],
+        ]);
+
+        $this->getJson('/clientes/1/ultima-conexion')->assertOk()->assertExactJson(['connection' => [
+            'AplicativoClienteId' => 2, 'Proveedor' => 'Prosof', 'Usuario' => 'usuario', 'BaseDatos' => 'base',
+            'DriverDB' => 'sqlsrv', 'HostDB' => 'ultimo-servidor', 'AplicativoNombre' => 'Último',
+            'AplicativoId' => 'APP2', 'TieneClave' => 1,
+        ]])->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/clientes/3/ultima-conexion')->assertOk()->assertExactJson(['connection' => null]);
+        $this->getJson('/clientes/4/ultima-conexion')->assertNotFound();
+        $this->getJson('/clientes/999/ultima-conexion')->assertNotFound();
+    }
+
+    public function test_new_assignments_can_reuse_or_replace_the_client_connection_password(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['ClienteId' => 1, 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP3', 'Nombre' => 'Tres', 'Estado' => 'A'],
+        ]);
+        DB::table('AplicativoCliente')->insert([...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A']);
+        $data = [...$this->connectionData(), 'ClienteId' => 1, 'Estado' => 'A', 'ClaveOrigenId' => 1];
+
+        $this->post('/asignaciones', [...$data, 'Clave' => '', 'AplicativoId' => ['APP2']])->assertRedirect('/asignaciones')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP2', 'Clave' => 'secreto-prueba']);
+        $this->post('/asignaciones', [...$data, 'Clave' => 'nueva-clave', 'AplicativoId' => ['APP3']])->assertRedirect('/asignaciones')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP3', 'Clave' => 'nueva-clave']);
+    }
+
+    public function test_password_reuse_rejects_another_clients_or_missing_password(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert([
+            ['ClienteId' => 1, 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['ClienteId' => 2, 'Nombre' => 'Dos', 'Estado' => 'A'],
+        ]);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+        ]);
+        DB::table('AplicativoCliente')->insert([
+            [...$this->connectionData(), 'ClienteId' => 2, 'AplicativoId' => 'APP1'],
+            [...$this->connectionData(), 'Clave' => null, 'ClienteId' => 1, 'AplicativoId' => 'APP1'],
+        ]);
+        $data = [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => ['APP2'], 'Estado' => 'A', 'Clave' => ''];
+
+        $this->post('/asignaciones', [...$data, 'ClaveOrigenId' => 1])->assertSessionHasErrors('ClaveOrigenId');
+        $this->post('/asignaciones', [...$data, 'ClaveOrigenId' => 2])->assertSessionHasErrors('Clave');
+        $this->post('/asignaciones', [...$data, 'ClienteId' => [1], 'ClaveOrigenId' => 2])->assertSessionHasErrors('ClienteId');
+        $this->post('/asignaciones', $data)->assertSessionHasErrors('Clave');
+        $this->assertDatabaseCount('AplicativoCliente', 2);
     }
 
     public function test_assignment_is_rolled_back_when_automatic_module_access_fails(): void
