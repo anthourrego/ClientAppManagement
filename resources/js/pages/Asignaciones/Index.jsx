@@ -11,7 +11,7 @@ import StatusBadge from '../../components/StatusBadge';
 import ValidatedForm, { ValidatedControl, ValidationError } from '../../components/ValidatedForm';
 import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
-const initial = { ClienteId: '', AplicativoId: '', Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: 'sqlsrv', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
+const initial = { ClienteId: '', AplicativoId: [], Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: 'sqlsrv', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
 const proveedores = ['Prosof', 'Qualas'];
 const controladores = [{ value: 'sqlsrv', label: 'SQL Server' }, { value: 'mysql', label: 'MySQL' }];
 const fieldGroups = [
@@ -102,7 +102,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
         form.clearErrors();
         form.setData(Object.fromEntries(Object.keys(initial).map((key) => [
             key,
-            key === 'Clave' || key === 'ClaveAPI' ? '' : (item && (key === 'Estado' || key === 'DriverDB') ? (item[key] ?? '') : (item?.[key] ?? (key === 'ClienteId' && clienteFiltrado?.Estado === 'A' ? String(clienteFiltrado.ClienteId) : initial[key]))),
+            key === 'AplicativoId' ? [] : key === 'Clave' || key === 'ClaveAPI' ? '' : (item && (key === 'Estado' || key === 'DriverDB') ? (item[key] ?? '') : (item?.[key] ?? (key === 'ClienteId' && clienteFiltrado?.Estado === 'A' ? String(clienteFiltrado.ClienteId) : initial[key]))),
         ])));
         setVisible(true);
     }
@@ -142,7 +142,23 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
                     <fieldset className="form-section"><legend>Datos de la asignación</legend>
                     {editing ? <><div><span className={formLabelClassName}>Cliente</span><p className="text-sm">{editing.ClienteNombre || editing.ClienteId}</p></div><div><span className={formLabelClassName}>Aplicativo</span><p className="text-sm">{editing.AplicativoNombre || editing.AplicativoId}</p></div></> : <>
                         <div><label className={formLabelClassName} htmlFor="cliente">Cliente</label><ValidatedControl as="select" name="ClienteId" id="cliente" required value={form.data.ClienteId} onChange={(e) => form.setData('ClienteId', e.target.value)}><option value="">Seleccionar cliente</option>{clientes.map((c) => <option key={c.ClienteId} value={c.ClienteId}>{c.Nombre || c.Nit || c.ClienteId} {c.Nit ? `(${c.Nit})` : ''}</option>)}</ValidatedControl><ValidationError name="ClienteId" /></div>
-                        <div><label className={formLabelClassName} htmlFor="aplicativo">Aplicativo</label><ValidatedControl as="select" name="AplicativoId" id="aplicativo" required value={form.data.AplicativoId} onChange={(e) => form.setData('AplicativoId', e.target.value)}><option value="">Seleccionar aplicativo</option>{aplicativos.map((a) => <option key={a.AplicativoId} value={a.AplicativoId}>{a.Nombre || a.AplicativoId}</option>)}</ValidatedControl><ValidationError name="AplicativoId" /></div>
+                        <fieldset>
+                            <legend className={formLabelClassName}>Aplicativos <span aria-hidden="true" className="text-[var(--form-error)]">*</span></legend>
+                            <p className={formHintClassName}>Selecciona uno o más aplicativos. Todos usarán la misma configuración.</p>
+                            <div className="mt-2 grid max-h-48 gap-1 overflow-y-auto rounded-md border border-[var(--input-border)] p-3">
+                                {aplicativos.length === 0 && <p className={formHintClassName}>No hay aplicativos activos disponibles.</p>}
+                                {aplicativos.map((app, index) => <label className="flex items-center gap-2 text-sm" key={app.AplicativoId}>
+                                    <ValidatedControl type="checkbox" name="AplicativoId" value={app.AplicativoId} className="size-4 accent-prosof-olive" checked={form.data.AplicativoId.includes(app.AplicativoId)} required={index === 0 && form.data.AplicativoId.length === 0} onChange={(event) => {
+                                        form.setData('AplicativoId', event.target.checked ? [...form.data.AplicativoId, app.AplicativoId] : form.data.AplicativoId.filter((id) => id !== app.AplicativoId));
+                                        const errors = Object.keys(form.errors).filter((key) => key === 'AplicativoId' || key.startsWith('AplicativoId.'));
+                                        if (errors.length) form.clearErrors(...errors);
+                                    }} />
+                                    {app.Nombre || app.AplicativoId}
+                                </label>)}
+                            </div>
+                            <ValidationError name="AplicativoId" />
+                            {Object.keys(form.errors).filter((key) => key.startsWith('AplicativoId.')).map((key) => <ValidationError key={key} name={key} />)}
+                        </fieldset>
                     </>}
                     <div><label className={formLabelClassName} htmlFor="estado">Estado</label><ValidatedControl as="select" name="Estado" id="estado" required value={form.data.Estado} onChange={(e) => form.setData('Estado', e.target.value)}><option value="">Seleccionar estado</option><option value="A">Activo</option><option value="I">Inactivo</option></ValidatedControl><ValidationError name="Estado" /></div>
                     </fieldset>

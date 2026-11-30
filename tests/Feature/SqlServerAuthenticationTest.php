@@ -169,12 +169,16 @@ class SqlServerAuthenticationTest extends TestCase
             DB::table('Cliente')->insert(['Nit' => 'N'.$suffix, 'Nombre' => 'Cliente prueba', 'Estado' => 'A']);
             $clientId = DB::table('Cliente')->where('Nit', 'N'.$suffix)->value('ClienteId');
             $app = 'A'.$suffix;
+            $secondApp = 'B'.$suffix;
             $module = 'M'.$suffix;
             $this->post('/aplicativos', ['AplicativoId' => $app, 'Nombre' => 'Aplicativo prueba', 'Estado' => 'A'])->assertRedirect('/aplicativos');
+            $this->post('/aplicativos', ['AplicativoId' => $secondApp, 'Nombre' => 'Segundo aplicativo', 'Estado' => 'A'])->assertRedirect('/aplicativos');
             $this->post('/modulos', ['ModuloId' => $module, 'AplicativoId' => strtolower($app), 'Nombre' => 'Modulo prueba', 'Estado' => 'A'])->assertRedirect('/modulos');
             $connection = ['Proveedor' => 'Prosof', 'Usuario' => 'usuario', 'Clave' => 'ejemplo', 'BaseDatos' => 'base', 'DriverDB' => 'sqlsrv', 'HostDB' => 'servidor', 'NumUsuLic' => 1];
-            $this->post('/asignaciones', [...$connection, 'ClienteId' => $clientId, 'AplicativoId' => $app, 'Estado' => 'A', 'ClaveAPI' => 'ejemplo-api'])->assertRedirect('/asignaciones');
+            $this->post('/asignaciones', [...$connection, 'ClienteId' => $clientId, 'AplicativoId' => [$app, $secondApp], 'Estado' => 'A', 'ClaveAPI' => 'ejemplo-api'])->assertRedirect('/asignaciones')->assertSessionHasNoErrors();
             $assignmentId = DB::table('AplicativoCliente')->where('ClienteId', $clientId)->where('AplicativoId', $app)->value('AplicativoClienteId');
+            $secondAssignmentId = DB::table('AplicativoCliente')->where('ClienteId', $clientId)->where('AplicativoId', $secondApp)->value('AplicativoClienteId');
+            $this->assertDatabaseHas('AplicativoCliente', [...$connection, 'AplicativoClienteId' => $secondAssignmentId, 'ClienteId' => $clientId, 'AplicativoId' => $secondApp, 'ClaveAPI' => md5('ejemplo-api')]);
             $moduleId = DB::table('Modulo')->where('ModuloId', $module)->value('Id');
             $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => $assignmentId, 'ModuloId' => $module]);
             $this->get('/asignaciones/'.$assignmentId.'/modulos')->assertOk()->assertInertia(fn ($page) => $page->has('modules', 1));
@@ -194,8 +198,11 @@ class SqlServerAuthenticationTest extends TestCase
             $this->assertDatabaseHas('AplicativoCliente', ['AplicativoClienteId' => $assignmentId, 'Clave' => 'ejemplo', 'ClaveAPI' => md5('ejemplo-api')]);
             DB::table('Usuario')->where('UsuarioId', $legacyUserId)->delete();
             $this->delete('/asignaciones/'.$assignmentId)->assertRedirect('/asignaciones');
+            $this->delete('/asignaciones/'.$secondAssignmentId)->assertRedirect('/asignaciones');
             $this->delete('/modulos/'.$moduleId)->assertRedirect('/modulos');
             $this->delete('/aplicativos/'.$appId)->assertRedirect('/aplicativos');
+            $secondAppId = DB::table('Aplicativo')->where('AplicativoId', $secondApp)->value('Id');
+            $this->delete('/aplicativos/'.$secondAppId)->assertRedirect('/aplicativos');
             $this->delete('/clientes/'.$clientId)->assertRedirect('/clientes');
         } finally {
             DB::rollBack();

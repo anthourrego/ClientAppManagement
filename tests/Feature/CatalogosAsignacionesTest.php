@@ -283,15 +283,76 @@ class CatalogosAsignacionesTest extends TestCase
         $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => 4, 'ModuloId' => 'FIRST']);
     }
 
+    public function test_multiple_applications_share_configuration_and_follow_module_access_rules(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+        ]);
+        DB::table('Modulo')->insert([
+            ['ModuloId' => 'ONLY', 'AplicativoId' => 'APP1', 'Nombre' => 'Único', 'Estado' => 'A'],
+            ['ModuloId' => 'FIRST', 'AplicativoId' => 'APP2', 'Nombre' => 'Primero', 'Estado' => 'A'],
+            ['ModuloId' => 'SECOND', 'AplicativoId' => 'APP2', 'Nombre' => 'Segundo', 'Estado' => 'A'],
+        ]);
+
+        $this->post('/asignaciones?cliente=1', [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => ['APP1', 'APP2'], 'Estado' => 'A', 'ClaveAPI' => 'api-prueba', 'IcodeWubook' => 42])
+            ->assertRedirect('/asignaciones?cliente=1')->assertSessionHasNoErrors();
+
+        foreach (['APP1', 'APP2'] as $application) {
+            $this->assertDatabaseHas('AplicativoCliente', [
+                ...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => $application, 'Estado' => 'A',
+                'ClaveAPI' => md5('api-prueba'), 'IcodeWubook' => 42,
+            ]);
+        }
+        $this->assertDatabaseCount('AplicativoCliente', 2);
+        $this->assertDatabaseCount('ModuloAcceso', 1);
+        $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => 1, 'ModuloId' => 'ONLY']);
+    }
+
+    public function test_multiple_application_selection_rejects_existing_inactive_and_duplicate_applications(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP3', 'Nombre' => 'Tres', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP4', 'Nombre' => null, 'Estado' => 'A'],
+            ['AplicativoId' => 'OFF', 'Nombre' => 'Inactivo', 'Estado' => 'I'],
+        ]);
+        DB::table('AplicativoCliente')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP3', 'Estado' => 'A'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP4', 'Estado' => 'A'],
+        ]);
+        $data = [...$this->connectionData(), 'ClienteId' => 1, 'Estado' => 'A'];
+
+        $this->post('/asignaciones', [...$data, 'AplicativoId' => []])->assertSessionHasErrors('AplicativoId');
+        $this->post('/asignaciones', [...$data, 'AplicativoId' => ['APP2', 'OFF']])->assertSessionHasErrors('AplicativoId.1');
+        $this->post('/asignaciones', [...$data, 'AplicativoId' => ['APP2', 'app2']])->assertSessionHasErrors('AplicativoId.0');
+        $this->post('/asignaciones', [...$data, 'AplicativoId' => ['APP2', 'APP1', 'APP3']])
+            ->assertSessionHasErrors(['AplicativoId' => 'Ya están asignados a este cliente: Uno, Tres.']);
+        $this->post('/asignaciones', [...$data, 'AplicativoId' => ['APP2', 'APP4']])
+            ->assertSessionHasErrors(['AplicativoId' => 'Ya están asignados a este cliente: APP4.']);
+        $this->assertDatabaseCount('AplicativoCliente', 3);
+        $this->assertDatabaseMissing('AplicativoCliente', ['ClienteId' => 1, 'AplicativoId' => 'APP2']);
+        $this->assertDatabaseCount('ModuloAcceso', 0);
+    }
+
     public function test_assignment_is_rolled_back_when_automatic_module_access_fails(): void
     {
         $this->login();
         DB::table('Cliente')->insert(['Nit' => '123456', 'Nombre' => 'Cliente', 'Estado' => 'A']);
-        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A']);
-        DB::table('Modulo')->insert(['ModuloId' => 'ONLY', 'AplicativoId' => 'APP1', 'Nombre' => 'Activo', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Dos', 'Estado' => 'A'],
+        ]);
+        DB::table('Modulo')->insert(['ModuloId' => 'ONLY', 'AplicativoId' => 'APP2', 'Nombre' => 'Activo', 'Estado' => 'A']);
         DB::unprepared("CREATE TRIGGER reject_module_access BEFORE INSERT ON ModuloAcceso BEGIN SELECT RAISE(FAIL, 'Error de prueba'); END");
 
-        $this->post('/asignaciones', [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A'])
+        $this->post('/asignaciones', [...$this->connectionData(), 'ClienteId' => 1, 'AplicativoId' => ['APP1', 'APP2'], 'Estado' => 'A'])
             ->assertSessionHasErrors('asignacion');
         $this->assertDatabaseCount('AplicativoCliente', 0);
         $this->assertDatabaseCount('ModuloAcceso', 0);

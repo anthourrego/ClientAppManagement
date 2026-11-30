@@ -60,32 +60,55 @@ class AsignacionController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $filters = $this->filters($request);
+        if (is_string($request->input('AplicativoId'))) {
+            $request->merge(['AplicativoId' => [$request->input('AplicativoId')]]);
+        }
         $rules = $this->rules();
         $rules['ClienteId'] = ['required', 'integer', Rule::exists('Cliente', 'ClienteId')->where('Estado', 'A')];
-        $rules['AplicativoId'] = [
-            'required', 'string', 'max:15',
+        $rules['AplicativoId'] = ['required', 'array', 'min:1'];
+        $rules['AplicativoId.*'] = [
+            'required', 'string', 'max:15', 'distinct:ignore_case',
             Rule::exists('Aplicativo', 'AplicativoId')->where('Estado', 'A'),
         ];
-        $data = $request->validate($rules, $this->messages());
-        if (DB::table('AplicativoCliente')->where('ClienteId', $data['ClienteId'])->where('AplicativoId', $data['AplicativoId'])->exists()) {
-            throw ValidationException::withMessages(['AplicativoId' => 'El aplicativo ya está asignado a este cliente.']);
+        $data = $request->validate($rules, [
+            ...$this->messages(),
+            'AplicativoId.required' => 'Selecciona al menos un aplicativo.',
+            'AplicativoId.array' => 'La selección de aplicativos no es válida.',
+            'AplicativoId.min' => 'Selecciona al menos un aplicativo.',
+            'AplicativoId.*.distinct' => 'No puedes seleccionar un aplicativo más de una vez.',
+            'AplicativoId.*.exists' => 'Uno de los aplicativos seleccionados no existe o está inactivo.',
+        ]);
+        $applications = $data['AplicativoId'];
+        $existing = DB::table('AplicativoCliente')
+            ->leftJoin('Aplicativo', 'Aplicativo.AplicativoId', '=', 'AplicativoCliente.AplicativoId')
+            ->where('AplicativoCliente.ClienteId', $data['ClienteId'])
+            ->whereIn('AplicativoCliente.AplicativoId', $applications)
+            ->orderBy('AplicativoCliente.AplicativoId')
+            ->get(['AplicativoCliente.AplicativoId', 'Aplicativo.Nombre'])
+            ->map(fn ($application) => filled($application->Nombre) ? $application->Nombre : $application->AplicativoId);
+        if ($existing->isNotEmpty()) {
+            throw ValidationException::withMessages(['AplicativoId' => 'Ya están asignados a este cliente: '.$existing->join(', ').'.']);
         }
+        unset($data['AplicativoId']);
         $data = $this->prepareSecrets($data);
         $data['FechaRegistro'] = DB::raw('CURRENT_TIMESTAMP');
-        $this->save(fn () => DB::transaction(function () use ($data): void {
-            $modules = DB::table('Modulo')->where('AplicativoId', $data['AplicativoId'])
-                ->limit(2)->lockForUpdate()->get(['ModuloId', 'Estado']);
-            $assignmentId = DB::table('AplicativoCliente')->insertGetId($data, 'AplicativoClienteId');
+        sort($applications, SORT_STRING);
+        $this->save(fn () => DB::transaction(function () use ($data, $applications): void {
+            foreach ($applications as $application) {
+                $modules = DB::table('Modulo')->where('AplicativoId', $application)
+                    ->limit(2)->lockForUpdate()->get(['ModuloId', 'Estado']);
+                $assignmentId = DB::table('AplicativoCliente')->insertGetId([...$data, 'AplicativoId' => $application], 'AplicativoClienteId');
 
-            if ($modules->count() === 1 && $modules[0]->Estado === 'A') {
-                DB::table('ModuloAcceso')->insert([
-                    'AplicativoClienteId' => $assignmentId,
-                    'ModuloId' => $modules[0]->ModuloId,
-                ]);
+                if ($modules->count() === 1 && $modules[0]->Estado === 'A') {
+                    DB::table('ModuloAcceso')->insert([
+                        'AplicativoClienteId' => $assignmentId,
+                        'ModuloId' => $modules[0]->ModuloId,
+                    ]);
+                }
             }
         }));
 
-        return redirect()->route('asignaciones.index', $filters)->with('success', 'Aplicativo asignado correctamente.');
+        return redirect()->route('asignaciones.index', $filters)->with('success', count($applications) === 1 ? 'Aplicativo asignado correctamente.' : 'Aplicativos asignados correctamente.');
     }
 
     public function update(Request $request, int $id): RedirectResponse
