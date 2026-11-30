@@ -18,6 +18,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'basePath' => $request->getBaseUrl(),
             'flash' => ['success' => fn () => $request->session()->get('success')],
+            'appVersion' => config('app.version'),
         ];
     }
 }

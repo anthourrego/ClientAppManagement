@@ -4,7 +4,7 @@ import Icon from '../../components/Icon';
 import ThemeToggle from '../../components/ThemeToggle';
 import { formControlClassName, formErrorClassName, formLabelClassName } from '../../components/formStyles';
 
-export default function Login({ basePath }) {
+export default function Login({ appVersion, basePath }) {
     const form = useForm({ usuario: '', clave: '' });
     const [visible, setVisible] = useState(false);
     const username = useRef(null);
@@ -48,6 +48,7 @@ export default function Login({ basePath }) {
                     {form.errors.clave && <p className={formErrorClassName} role="alert">{form.errors.clave}</p>}
                     <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-prosof-button px-4 py-3 font-bold text-white enabled:hover:bg-prosof-button-hover" disabled={form.processing} type="submit"><Icon name="login" />{form.processing ? 'Ingresando…' : 'Iniciar sesión'}</button>
                 </form>
+                <p className="app-version login-version">Versión {appVersion}</p>
             </section>
         </main>
     );

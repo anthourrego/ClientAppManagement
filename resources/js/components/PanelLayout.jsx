@@ -16,7 +16,7 @@ const sections = [
 ];
 
 export default function PanelLayout({ name, basePath, current, children }) {
-    const { auth, errors, flash } = usePage().props;
+    const { appVersion, auth, errors, flash } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
     const [userOpen, setUserOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
@@ -92,6 +92,7 @@ export default function PanelLayout({ name, basePath, current, children }) {
                         <Icon name={item.icon} /><span>{item.label}</span>
                     </Link>)}
                 </nav>
+                <p className="app-version sidebar-version" aria-label={`Versión ${appVersion}`} title={`Versión ${appVersion}`}>v{appVersion}</p>
             </aside>
             <div className="content-wrap">
                 <main className="content">
