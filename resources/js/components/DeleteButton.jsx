@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import { notifyError } from '../lib/notify';
 import Icon from './Icon';
 import Modal from './Modal';
 
@@ -11,6 +12,9 @@ export default function DeleteButton({ url, label }) {
         setBusy(true);
         router.delete(url, {
             preserveScroll: true,
+            onError: (errors) => {
+                notifyError(errors.eliminar || 'No se pudo eliminar el registro. Verifica los datos e inténtalo nuevamente.');
+            },
             onFinish: () => { setBusy(false); setConfirming(false); },
         });
     }

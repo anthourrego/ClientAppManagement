@@ -16,7 +16,7 @@ const sections = [
 ];
 
 export default function PanelLayout({ name, basePath, current, children }) {
-    const { appVersion, auth, errors, flash } = usePage().props;
+    const { appVersion, auth, flash } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
     const [userOpen, setUserOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
@@ -97,7 +97,6 @@ export default function PanelLayout({ name, basePath, current, children }) {
             <div className="content-wrap">
                 <main className="content">
                     {current === 'inicio' && <div className="section-heading"><h1>Resumen</h1><p>¡Soluciones que evolucionan!</p></div>}
-                    {errors?.eliminar && <p className="error panel-error" role="alert">{errors.eliminar}</p>}
                     {children}
                 </main>
             </div>

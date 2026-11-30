@@ -21,3 +21,7 @@ const toast = Swal.mixin({
 export function notifySuccess(message) {
     toast.fire({ icon: 'success', iconColor: '#79a52b', title: message });
 }
+
+export function notifyError(message) {
+    toast.fire({ icon: 'error', titleText: message, timer: null, timerProgressBar: false, closeButtonAriaLabel: 'Cerrar notificación' });
+}
