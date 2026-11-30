@@ -72,7 +72,18 @@ class AsignacionController extends Controller
         }
         $data = $this->prepareSecrets($data);
         $data['FechaRegistro'] = DB::raw('CURRENT_TIMESTAMP');
-        $this->save(fn () => DB::table('AplicativoCliente')->insert($data));
+        $this->save(fn () => DB::transaction(function () use ($data): void {
+            $modules = DB::table('Modulo')->where('AplicativoId', $data['AplicativoId'])
+                ->limit(2)->lockForUpdate()->get(['ModuloId', 'Estado']);
+            $assignmentId = DB::table('AplicativoCliente')->insertGetId($data, 'AplicativoClienteId');
+
+            if ($modules->count() === 1 && $modules[0]->Estado === 'A') {
+                DB::table('ModuloAcceso')->insert([
+                    'AplicativoClienteId' => $assignmentId,
+                    'ModuloId' => $modules[0]->ModuloId,
+                ]);
+            }
+        }));
 
         return redirect()->route('asignaciones.index', $filters)->with('success', 'Aplicativo asignado correctamente.');
     }

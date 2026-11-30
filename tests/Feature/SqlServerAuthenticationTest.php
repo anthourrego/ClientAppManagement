@@ -176,6 +176,7 @@ class SqlServerAuthenticationTest extends TestCase
             $this->post('/asignaciones', [...$connection, 'ClienteId' => $clientId, 'AplicativoId' => $app, 'Estado' => 'A', 'ClaveAPI' => 'ejemplo-api'])->assertRedirect('/asignaciones');
             $assignmentId = DB::table('AplicativoCliente')->where('ClienteId', $clientId)->where('AplicativoId', $app)->value('AplicativoClienteId');
             $moduleId = DB::table('Modulo')->where('ModuloId', $module)->value('Id');
+            $this->assertDatabaseHas('ModuloAcceso', ['AplicativoClienteId' => $assignmentId, 'ModuloId' => $module]);
             $this->get('/asignaciones/'.$assignmentId.'/modulos')->assertOk()->assertInertia(fn ($page) => $page->has('modules', 1));
             $this->get('/reportes')->assertOk()->assertInertia(fn ($page) => $page->component('Reportes/Index'));
             $this->post('/asignaciones/'.$assignmentId.'/modulos/'.$moduleId, ['activo' => true])->assertRedirect();

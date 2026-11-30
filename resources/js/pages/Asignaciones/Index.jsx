@@ -11,16 +11,16 @@ import StatusBadge from '../../components/StatusBadge';
 import ValidatedForm, { ValidatedControl, ValidationError } from '../../components/ValidatedForm';
 import { formControlClassName, formErrorClassName, formHintClassName, formLabelClassName } from '../../components/formStyles';
 
-const initial = { ClienteId: '', AplicativoId: '', Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: '', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
+const initial = { ClienteId: '', AplicativoId: '', Proveedor: '', Usuario: '', Clave: '', BaseDatos: '', DriverDB: 'sqlsrv', HostDB: '', Estado: 'A', NumUsuLic: '', ClaveAPI: '', IcodeWubook: '' };
 const proveedores = ['Prosof', 'Qualas'];
 const controladores = [{ value: 'sqlsrv', label: 'SQL Server' }, { value: 'mysql', label: 'MySQL' }];
 const fieldGroups = [
     ['Conexión de base de datos', [
+        ['DriverDB', 'Controlador de base de datos', 30],
         ['Proveedor', 'Proveedor', 80],
         ['Usuario', 'Usuario de base de datos', 50],
         ['Clave', 'Contraseña de base de datos', 50, 'password'],
         ['BaseDatos', 'Base de datos', 80],
-        ['DriverDB', 'Controlador de base de datos', 30],
         ['HostDB', 'Servidor de base de datos', 30],
     ]],
     ['Licencias e integración', [
@@ -102,7 +102,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
         form.clearErrors();
         form.setData(Object.fromEntries(Object.keys(initial).map((key) => [
             key,
-            key === 'Clave' || key === 'ClaveAPI' ? '' : (key === 'Estado' && item ? (item.Estado ?? '') : (item?.[key] ?? (key === 'ClienteId' && clienteFiltrado?.Estado === 'A' ? String(clienteFiltrado.ClienteId) : initial[key]))),
+            key === 'Clave' || key === 'ClaveAPI' ? '' : (item && (key === 'Estado' || key === 'DriverDB') ? (item[key] ?? '') : (item?.[key] ?? (key === 'ClienteId' && clienteFiltrado?.Estado === 'A' ? String(clienteFiltrado.ClienteId) : initial[key]))),
         ])));
         setVisible(true);
     }
