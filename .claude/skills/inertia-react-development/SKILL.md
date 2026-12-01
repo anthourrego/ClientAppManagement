@@ -511,11 +511,13 @@ The server must use `Inertia::scroll()` to configure the paginated data. Use the
 
 ### Project notifications and validation
 
+- When a module loads, focus its first visible, enabled input. Do not move focus again on subsequent renders or if no input is available.
 - Use `notifySuccess` from `resources/js/lib/notify.js` for successful Inertia flash messages.
 - `PanelLayout` displays shared `flash.success` messages centrally; do not add page-level success banners or trigger duplicate notifications in form callbacks.
 - Use `DeleteButton` from `resources/js/components/DeleteButton.jsx` for record deletion. It confirms the action and displays the server's `eliminar` validation error with `notifyError`.
 - Deletion errors use a persistent SweetAlert2 notification that the user can close. Do not also render the same error in the page or trigger another notification.
 - Keep field validation errors next to their controls with `ValidatedForm`, `ValidatedControl`, and `ValidationError`; do not replace them with deletion notifications.
+- Password fields should be masked by default and provide an accessible show/hide button using the existing `eye`/`eyeOff` icons and localized labels. Restore masking when the form or password is reset.
 
 ## Server-Side Patterns
 

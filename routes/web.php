@@ -4,6 +4,7 @@ use App\Http\Controllers\AsignacionController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ImportacionController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SessionController;
@@ -43,5 +44,8 @@ Route::middleware(['auth', EnsureActiveUser::class])->group(function () {
     Route::patch('/usuarios/{id}', [UsuarioPanelController::class, 'update'])->whereNumber('id')->name('usuarios.update');
     Route::delete('/usuarios/{id}', [UsuarioPanelController::class, 'destroy'])->whereNumber('id')->name('usuarios.destroy');
     Route::get('/reportes', ReporteController::class)->name('reportes.index');
+    Route::get('/importaciones', [ImportacionController::class, 'index'])->name('importaciones.index');
+    Route::post('/importaciones/probar', [ImportacionController::class, 'test'])->middleware('throttle:10,1')->name('importaciones.probar');
+    Route::post('/importaciones', [ImportacionController::class, 'store'])->middleware('throttle:5,1')->name('importaciones.store');
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
 });
