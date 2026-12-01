@@ -25,6 +25,9 @@ class AplicativoSeeder extends Seeder
             ['WebClub', 'Cocora A&B'],
             ['FLOWTRACK', 'Seguimiento del flujo de producción'],
             ['TemparioAPP', 'Tempario App'],
+            ['CELUWEB', 'CELUWEB'],
+            ['PRODUCTSCANNER', 'Scanner de Productos'],
+            ['REGENCORD', 'REGENCORD'],
         ];
 
         DB::transaction(function () use ($aplicativos): void {

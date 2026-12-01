@@ -34,6 +34,9 @@ class ModuloSeeder extends Seeder
             ['FLOWTRACK', 'FLOWTRACK', 'FLOWTRACK'],
             ['SARLAFT', 'GESTION_EMP', 'Sistema de Administración del Riesgo de Lavado de Activos y de la Financiación Terrorista'],
             ['TemparioAPP', 'TemparioAPP', 'Tempario App'],
+            ['PRODUCTSCANNER', 'PRODUCTSCANNER', 'Escaner de Productos'],
+            ['REGENCORD', 'REGENCORD', 'REGENCORD'],
+            ['CELUWEB', 'CELUWEB', 'CELUWEB'],
         ];
 
         DB::transaction(function () use ($modulos): void {

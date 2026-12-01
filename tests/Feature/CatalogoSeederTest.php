@@ -50,11 +50,17 @@ class CatalogoSeederTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseCount('Aplicativo', 15);
-        $this->assertDatabaseCount('Modulo', 23);
+        $this->assertDatabaseCount('Aplicativo', 18);
+        $this->assertDatabaseCount('Modulo', 26);
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'WebClub', 'Nombre' => 'Cocora A&B']);
+        $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'CELUWEB', 'Nombre' => 'CELUWEB']);
+        $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'PRODUCTSCANNER', 'Nombre' => 'Scanner de Productos']);
+        $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'REGENCORD', 'Nombre' => 'REGENCORD']);
         $this->assertDatabaseHas('Modulo', ['ModuloId' => 'WebClub', 'AplicativoId' => 'WebClub', 'Nombre' => 'Cocora A&B']);
+        $this->assertDatabaseHas('Modulo', ['ModuloId' => 'CELUWEB', 'AplicativoId' => 'CELUWEB', 'Nombre' => 'CELUWEB']);
+        $this->assertDatabaseHas('Modulo', ['ModuloId' => 'PRODUCTSCANNER', 'AplicativoId' => 'PRODUCTSCANNER', 'Nombre' => 'Escaner de Productos']);
+        $this->assertDatabaseHas('Modulo', ['ModuloId' => 'REGENCORD', 'AplicativoId' => 'REGENCORD', 'Nombre' => 'REGENCORD']);
         $this->assertDatabaseHas('Aplicativo', ['AplicativoId' => 'CLUB_APP', 'Nombre' => 'Nombre personalizado', 'Estado' => 'I']);
         $this->assertDatabaseHas('Modulo', ['ModuloId' => 'GASTO', 'AplicativoId' => 'GESTION_EMP', 'Nombre' => 'Módulo personalizado', 'Estado' => 'I']);
         $this->assertDatabaseHas('Modulo', ['ModuloId' => 'SGAPP', 'AplicativoId' => 'SGAV', 'Estado' => 'A']);
