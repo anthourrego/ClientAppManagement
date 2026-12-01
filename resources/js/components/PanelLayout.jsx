@@ -12,7 +12,6 @@ const sections = [
     { key: 'aplicativos', label: 'Aplicativos', path: '/aplicativos', icon: 'folder' },
     { key: 'modulos', label: 'Módulos', path: '/modulos', icon: 'modules' },
     { key: 'usuarios', label: 'Usuarios', path: '/usuarios', icon: 'user' },
-    { key: 'reportes', label: 'Reportes', path: '/reportes', icon: 'chart' },
     { key: 'importaciones', label: 'Importar datos', path: '/importaciones', icon: 'refresh' },
 ];
 
