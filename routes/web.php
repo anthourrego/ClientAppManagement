@@ -38,6 +38,7 @@ Route::middleware(['auth', EnsureActiveUser::class])->group(function () {
     Route::patch('/asignaciones/{id}', [AsignacionController::class, 'update'])->whereNumber('id')->name('asignaciones.update');
     Route::delete('/asignaciones/{id}', [AsignacionController::class, 'destroy'])->whereNumber('id')->name('asignaciones.destroy');
     Route::get('/asignaciones/{id}/modulos', [AsignacionController::class, 'modules'])->whereNumber('id')->name('asignaciones.modulos');
+    Route::get('/asignaciones/{id}/ingresos', [AsignacionController::class, 'ingresos'])->whereNumber('id')->name('asignaciones.ingresos');
     Route::post('/asignaciones/{id}/modulos/{moduleId}', [AsignacionController::class, 'updateModule'])->whereNumber('id')->whereNumber('moduleId')->name('asignaciones.modulos.update');
     Route::get('/usuarios', [UsuarioPanelController::class, 'index'])->name('usuarios.index');
     Route::post('/usuarios', [UsuarioPanelController::class, 'store'])->name('usuarios.store');

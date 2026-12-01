@@ -37,6 +37,9 @@ class AsignacionController extends Controller
             ->selectSub(DB::table('ModuloAcceso as ma')->join('Modulo as m', 'm.ModuloId', '=', 'ma.ModuloId')
                 ->selectRaw('count(*)')->whereColumn('ma.AplicativoClienteId', 'ac.AplicativoClienteId')
                 ->whereColumn('m.AplicativoId', 'ac.AplicativoId'), 'ModulosHabilitados')
+            ->selectSub(DB::table('Ingreso as i')->selectRaw('count(*)')
+                ->whereColumn('i.ClienteId', 'ac.ClienteId')->whereColumn('i.AplicativoId', 'ac.AplicativoId')
+                ->where('i.Estado', 'A')->whereNull('i.FechaFin'), 'SesionesActivas')
             ->when(isset($filters['cliente']), fn ($query) => $query->where('ac.ClienteId', $filters['cliente']))
             ->when(isset($filters['aplicativo']), fn ($query) => $query->where('ac.AplicativoId', $filters['aplicativo']))
             ->when(isset($filters['estado']), fn ($query) => $query->where('ac.Estado', $filters['estado']))
@@ -255,6 +258,72 @@ class AsignacionController extends Controller
             'modules' => $modules,
             'filters' => $filters,
         ]);
+    }
+
+    public function ingresos(Request $request, int $id): Response|JsonResponse
+    {
+        if (! $request->expectsJson()) {
+            $filters = $this->filters($request);
+            $returnPage = $request->validate(['pagina_asignaciones' => ['nullable', 'integer', 'min:1']]);
+            $assignment = DB::table('AplicativoCliente as ac')
+                ->join('Cliente as c', 'c.ClienteId', '=', 'ac.ClienteId')
+                ->join('Aplicativo as a', 'a.AplicativoId', '=', 'ac.AplicativoId')
+                ->where('ac.AplicativoClienteId', $id)
+                ->first(['ac.AplicativoClienteId', 'ac.ClienteId', 'ac.AplicativoId', 'c.Nombre as ClienteNombre', 'a.Nombre as AplicativoNombre']);
+            abort_unless($assignment, 404);
+
+            return Inertia::render('Asignaciones/Ingresos', [
+                'name' => $request->user()->name,
+                'assignment' => $assignment,
+                'filters' => $filters,
+                'paginaAsignaciones' => $returnPage['pagina_asignaciones'] ?? null,
+            ]);
+        }
+
+        $filters = $request->validate([
+            'vista' => ['nullable', Rule::in(['activos', 'finalizadas', 'incorrectas', 'historial'])],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'tipo_fecha' => ['nullable', Rule::in(['inicio', 'cierre'])],
+            'desde' => ['nullable', 'date_format:Y-m-d'],
+            'hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+        ], [
+            'tipo_fecha.in' => 'Selecciona un tipo de fecha válido.',
+            'desde.date_format' => 'La fecha desde no es válida.',
+            'hasta.date_format' => 'La fecha hasta no es válida.',
+            'hasta.after_or_equal' => 'La fecha hasta debe ser igual o posterior a la fecha desde.',
+        ]);
+        $assignment = DB::table('AplicativoCliente')->where('AplicativoClienteId', $id)
+            ->first(['ClienteId', 'AplicativoId']);
+        abort_unless($assignment, 404);
+        $dateColumn = ($filters['tipo_fecha'] ?? 'inicio') === 'cierre' ? 'FechaFin' : 'FechaIni';
+        $search = trim($filters['q'] ?? '');
+        $view = $filters['vista'] ?? 'activos';
+        $status = match ($view) {
+            'activos' => 'A',
+            'finalizadas' => 'F',
+            'incorrectas' => 'M',
+            'historial' => null,
+        };
+
+        $ingresos = DB::table('Ingreso')
+            ->where('ClienteId', $assignment->ClienteId)
+            ->where('AplicativoId', $assignment->AplicativoId)
+            ->when($status !== null, fn ($query) => $query->where('Estado', $status))
+            ->when($view === 'activos', fn ($query) => $query->whereNull('FechaFin'))
+            ->when($search !== '', function ($query) use ($search): void {
+                $pattern = '%'.str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $search).'%';
+                $query->where(fn ($query) => $query->whereRaw("strUsuarioId LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("CAST(intUsuarioId AS VARCHAR(20)) LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("IpLocal LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("IpServidor LIKE ? ESCAPE '!'", [$pattern]));
+            })
+            ->when(! empty($filters['desde']), fn ($query) => $query->whereDate($dateColumn, '>=', $filters['desde']))
+            ->when(! empty($filters['hasta']), fn ($query) => $query->whereDate($dateColumn, '<=', $filters['hasta']))
+            ->orderByDesc('FechaIni')->orderByDesc('IngresoId')
+            ->paginate(15, ['IngresoId', 'strUsuarioId', 'intUsuarioId', 'IpLocal', 'IpServidor', 'FechaIni', 'FechaFin', 'Estado']);
+
+        return response()->json(['ingresos' => $ingresos])->header('Cache-Control', 'no-store');
     }
 
     private function assignmentModules(int $id, string $applicationId): Collection

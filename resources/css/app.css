@@ -96,6 +96,7 @@ label:has(+ :is(input, select, textarea):required:not([readonly]))::after { cont
 .sidebar-version { overflow-wrap: anywhere; padding: .75rem; border-top: 1px solid var(--border); text-align: center; }
 .content-wrap { min-width: 0; flex: 1; padding: 1rem; }
 .content { max-width: 72rem; margin: auto; padding: 1.25rem 1rem; border: 1px solid rgb(255 255 255 / 80%); border-radius: 1rem; background: var(--glass); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); backdrop-filter: blur(30px) saturate(175%); }
+.content-wide { max-width: none; }
 .content > * + * { margin-top: 1.25rem; }
 .section-heading h1 { color: var(--heading); font-size: 1.25rem; font-weight: 800; }
 .section-heading p { display: none; color: var(--muted); font-size: .875rem; }
@@ -130,6 +131,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-size: .87
 th, td { padding: .85rem .75rem; border-bottom: 1px solid var(--border); }
 th { color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .025em; }
 @media (min-width: 640px) {
+    .assignments-table { width: max-content; min-width: 100%; }
     .clients-table { table-layout: fixed; }
     .clients-table col:nth-child(1) { width: 20%; }
     .clients-table col:nth-child(2) { width: 30%; }

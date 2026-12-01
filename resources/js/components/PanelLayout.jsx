@@ -15,7 +15,7 @@ const sections = [
     { key: 'importaciones', label: 'Importar datos', path: '/importaciones', icon: 'refresh' },
 ];
 
-export default function PanelLayout({ name, basePath, current, children }) {
+export default function PanelLayout({ name, basePath, current, children, wide = false }) {
     const { appVersion, auth, flash } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
     const [userOpen, setUserOpen] = useState(false);
@@ -95,7 +95,7 @@ export default function PanelLayout({ name, basePath, current, children }) {
                 <p className="app-version sidebar-version" aria-label={`Versión ${appVersion}`} title={`Versión ${appVersion}`}>v{appVersion}</p>
             </aside>
             <div className="content-wrap">
-                <main className="content">
+                <main className={`content${wide ? ' content-wide' : ''}`}>
                     {current === 'inicio' && <div className="section-heading"><h1>Resumen</h1><p>¡Soluciones que evolucionan!</p></div>}
                     {children}
                 </main>

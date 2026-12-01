@@ -71,6 +71,18 @@ class CatalogosAsignacionesTest extends TestCase
             $t->string('ModuloId');
             $t->unique(['AplicativoClienteId', 'ModuloId']);
         });
+        Schema::create('Ingreso', function (Blueprint $t): void {
+            $t->increments('IngresoId');
+            $t->integer('ClienteId');
+            $t->string('AplicativoId');
+            $t->string('IpLocal')->nullable();
+            $t->string('IpServidor')->nullable();
+            $t->dateTime('FechaIni')->nullable();
+            $t->dateTime('FechaFin')->nullable();
+            $t->string('Estado')->nullable();
+            $t->integer('intUsuarioId')->nullable();
+            $t->string('strUsuarioId')->nullable();
+        });
     }
 
     private function login(): void
@@ -104,7 +116,191 @@ class CatalogosAsignacionesTest extends TestCase
             $this->post($path, [])->assertRedirect('/login');
         }
         $this->get('/clientes/1/ultima-conexion')->assertRedirect('/login');
+        $this->get('/asignaciones/1/ingresos')->assertRedirect('/login');
         $this->post('/asignaciones/probar-conexion')->assertRedirect('/login');
+    }
+
+    public function test_assignment_ingresos_are_scoped_and_active_sessions_require_both_conditions(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        DB::table('Ingreso')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'activa', 'Estado' => 'A', 'FechaIni' => '2026-01-03 10:00:00', 'FechaFin' => null],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'cerrada', 'Estado' => 'A', 'FechaIni' => '2026-01-02 10:00:00', 'FechaFin' => '2026-01-02 11:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'inactiva', 'Estado' => 'I', 'FechaIni' => '2026-01-01 10:00:00', 'FechaFin' => null],
+            ['ClienteId' => 2, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'otro cliente', 'Estado' => 'A', 'FechaIni' => null, 'FechaFin' => null],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP2', 'strUsuarioId' => 'otro aplicativo', 'Estado' => 'A', 'FechaIni' => null, 'FechaFin' => null],
+        ]);
+
+        $this->getJson('/asignaciones/1/ingresos')
+            ->assertOk()->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonPath('ingresos.total', 1)->assertJsonPath('ingresos.data.0.strUsuarioId', 'activa');
+        $this->getJson('/asignaciones/1/ingresos?vista=historial')
+            ->assertOk()->assertJsonPath('ingresos.total', 3)
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'activa')
+            ->assertJsonPath('ingresos.data.1.strUsuarioId', 'cerrada')
+            ->assertJsonPath('ingresos.data.2.strUsuarioId', 'inactiva');
+    }
+
+    public function test_assignment_list_counts_only_active_sessions_for_each_client_and_application(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert([
+            ['ClienteId' => 1, 'Nombre' => 'Cliente uno', 'Estado' => 'A'],
+            ['ClienteId' => 2, 'Nombre' => 'Cliente dos', 'Estado' => 'A'],
+        ]);
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Aplicativo uno', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Aplicativo dos', 'Estado' => 'A'],
+        ]);
+        DB::table('AplicativoCliente')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP2'],
+            ['ClienteId' => 2, 'AplicativoId' => 'APP1'],
+        ]);
+        DB::table('Ingreso')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'FechaFin' => null],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'FechaFin' => null],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'FechaFin' => '2026-01-01 12:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'Estado' => 'M', 'FechaFin' => null],
+            ['ClienteId' => 2, 'AplicativoId' => 'APP1', 'Estado' => 'A', 'FechaFin' => null],
+        ]);
+
+        $this->get('/asignaciones')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('assignments.data.0.AplicativoClienteId', 3)->where('assignments.data.0.SesionesActivas', 1)
+            ->where('assignments.data.1.AplicativoClienteId', 2)->where('assignments.data.1.SesionesActivas', 0)
+            ->where('assignments.data.2.AplicativoClienteId', 1)->where('assignments.data.2.SesionesActivas', 2));
+    }
+
+    public function test_ingresos_can_filter_normal_and_incorrect_closures_by_date_and_assignment(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        DB::table('Ingreso')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'normal', 'Estado' => 'F', 'FechaIni' => '2026-01-03 10:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'incorrecto', 'Estado' => 'M', 'FechaIni' => '2026-01-03 11:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'fuera de fecha', 'Estado' => 'M', 'FechaIni' => '2026-01-04 11:00:00'],
+            ['ClienteId' => 2, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'otro cliente', 'Estado' => 'F', 'FechaIni' => '2026-01-03 11:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP2', 'strUsuarioId' => 'otro aplicativo', 'Estado' => 'M', 'FechaIni' => '2026-01-03 11:00:00'],
+        ]);
+
+        $this->getJson('/asignaciones/1/ingresos?vista=finalizadas&desde=2026-01-03&hasta=2026-01-03')
+            ->assertOk()->assertJsonPath('ingresos.total', 1)->assertJsonPath('ingresos.data.0.strUsuarioId', 'normal');
+        $this->getJson('/asignaciones/1/ingresos?vista=incorrectas&desde=2026-01-03&hasta=2026-01-03')
+            ->assertOk()->assertJsonPath('ingresos.total', 1)->assertJsonPath('ingresos.data.0.strUsuarioId', 'incorrecto');
+    }
+
+    public function test_assignment_ingresos_page_preserves_assignment_filters_and_return_page(): void
+    {
+        $this->login();
+        DB::table('Cliente')->insert(['ClienteId' => 1, 'Nombre' => 'Cliente uno', 'Estado' => 'A']);
+        DB::table('Aplicativo')->insert(['AplicativoId' => 'APP1', 'Nombre' => 'Aplicativo uno', 'Estado' => 'A']);
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+
+        $this->get('/asignaciones/1/ingresos?cliente=1&estado=A&pagina_asignaciones=2')
+            ->assertOk()->assertInertia(fn ($page) => $page->component('Asignaciones/Ingresos')
+            ->where('assignment.ClienteNombre', 'Cliente uno')
+            ->where('assignment.AplicativoNombre', 'Aplicativo uno')
+            ->where('filters.cliente', '1')->where('filters.estado', 'A')
+            ->where('paginaAsignaciones', '2'));
+        $this->get('/asignaciones/999/ingresos')->assertNotFound();
+    }
+
+    public function test_assignment_ingresos_paginate_and_reject_invalid_requests(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        for ($i = 1; $i <= 16; $i++) {
+            DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'usuario'.$i, 'Estado' => 'A', 'FechaIni' => '2026-01-03 12:00:00']);
+        }
+
+        $this->getJson('/asignaciones/1/ingresos?vista=historial&page=2')
+            ->assertOk()->assertJsonPath('ingresos.total', 16)->assertJsonCount(1, 'ingresos.data')
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'usuario1');
+        $this->getJson('/asignaciones/1/ingresos?vista=historial&desde=2026-01-03&hasta=2026-01-03&page=2')
+            ->assertOk()->assertJsonPath('ingresos.total', 16)->assertJsonCount(1, 'ingresos.data')
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'usuario1');
+        $this->getJson('/asignaciones/999/ingresos')->assertNotFound();
+        $this->getJson('/asignaciones/1/ingresos?vista=invalida')->assertUnprocessable()->assertJsonValidationErrors('vista');
+        $this->getJson('/asignaciones/1/ingresos?page=0')->assertUnprocessable()->assertJsonValidationErrors('page');
+    }
+
+    public function test_ingresos_search_combines_assignment_status_and_date_filters_before_pagination(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'ana_%', 'Estado' => 'F', 'FechaIni' => '2026-01-03 10:00:00']);
+        for ($i = 0; $i < 16; $i++) {
+            DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'otro', 'Estado' => 'F', 'FechaIni' => '2026-01-03 11:00:00']);
+        }
+        DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'ana_%', 'Estado' => 'M', 'FechaIni' => '2026-01-03 10:00:00']);
+        DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'ana_%', 'Estado' => 'F', 'FechaIni' => '2026-01-04 10:00:00']);
+        DB::table('Ingreso')->insert(['ClienteId' => 2, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'ana_%', 'Estado' => 'F', 'FechaIni' => '2026-01-03 10:00:00']);
+        DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP2', 'strUsuarioId' => 'ana_%', 'Estado' => 'F', 'FechaIni' => '2026-01-03 10:00:00']);
+
+        $this->getJson('/asignaciones/1/ingresos?'.http_build_query(['q' => 'ana_%', 'vista' => 'finalizadas', 'desde' => '2026-01-03', 'hasta' => '2026-01-03']))
+            ->assertOk()->assertJsonPath('ingresos.total', 1)->assertJsonPath('ingresos.data.0.strUsuarioId', 'ana_%');
+        $this->getJson('/asignaciones/1/ingresos?'.http_build_query(['q' => '%', 'vista' => 'finalizadas', 'desde' => '2026-01-03', 'hasta' => '2026-01-03']))
+            ->assertOk()->assertJsonPath('ingresos.total', 1);
+        $this->getJson('/asignaciones/1/ingresos?q='.str_repeat('a', 101))
+            ->assertUnprocessable()->assertJsonValidationErrors('q');
+    }
+
+    public function test_ingresos_search_finds_numeric_user_and_both_ip_columns(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        DB::table('Ingreso')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1', 'intUsuarioId' => 12345, 'Estado' => 'A', 'IpLocal' => '192.168.10.1', 'IpServidor' => '10.20.30.40']);
+
+        foreach (['234', '192.168', '20.30'] as $search) {
+            $this->getJson('/asignaciones/1/ingresos?'.http_build_query(['q' => $search]))
+                ->assertOk()->assertJsonPath('ingresos.total', 1)->assertJsonPath('ingresos.data.0.intUsuarioId', 12345);
+        }
+    }
+
+    public function test_ingresos_filter_by_inclusive_start_or_end_dates(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+        DB::table('Ingreso')->insert([
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'limite inferior', 'Estado' => 'F', 'FechaIni' => '2026-01-02 00:00:00', 'FechaFin' => '2026-01-04 23:59:59'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'limite superior', 'Estado' => 'F', 'FechaIni' => '2026-01-03 23:59:59', 'FechaFin' => '2026-01-05 00:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'fuera', 'Estado' => 'F', 'FechaIni' => '2026-01-04 00:00:00', 'FechaFin' => '2026-01-06 00:00:00'],
+            ['ClienteId' => 1, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'activa', 'Estado' => 'A', 'FechaIni' => '2026-01-03 12:00:00', 'FechaFin' => null],
+            ['ClienteId' => 2, 'AplicativoId' => 'APP1', 'strUsuarioId' => 'otro cliente', 'Estado' => 'F', 'FechaIni' => '2026-01-02 12:00:00', 'FechaFin' => '2026-01-04 12:00:00'],
+        ]);
+
+        $this->getJson('/asignaciones/1/ingresos?vista=historial&tipo_fecha=inicio&desde=2026-01-02&hasta=2026-01-03')
+            ->assertOk()->assertJsonPath('ingresos.total', 3)
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'limite superior')
+            ->assertJsonPath('ingresos.data.2.strUsuarioId', 'limite inferior');
+        $this->getJson('/asignaciones/1/ingresos?vista=historial&tipo_fecha=cierre&desde=2026-01-04&hasta=2026-01-05')
+            ->assertOk()->assertJsonPath('ingresos.total', 2)
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'limite superior')
+            ->assertJsonPath('ingresos.data.1.strUsuarioId', 'limite inferior');
+        $this->getJson('/asignaciones/1/ingresos?tipo_fecha=cierre&desde=2026-01-04')
+            ->assertOk()->assertJsonPath('ingresos.total', 0);
+        $this->getJson('/asignaciones/1/ingresos?vista=historial&hasta=2026-01-02')
+            ->assertOk()->assertJsonPath('ingresos.total', 1)
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'limite inferior');
+        $this->getJson('/asignaciones/1/ingresos?vista=historial&desde=2026-01-04')
+            ->assertOk()->assertJsonPath('ingresos.total', 1)
+            ->assertJsonPath('ingresos.data.0.strUsuarioId', 'fuera');
+    }
+
+    public function test_ingresos_reject_invalid_date_filters(): void
+    {
+        $this->login();
+        DB::table('AplicativoCliente')->insert(['ClienteId' => 1, 'AplicativoId' => 'APP1']);
+
+        $this->getJson('/asignaciones/1/ingresos?tipo_fecha=otro')
+            ->assertUnprocessable()->assertJsonPath('errors.tipo_fecha.0', 'Selecciona un tipo de fecha válido.');
+        $this->getJson('/asignaciones/1/ingresos?desde=2026-02-30')
+            ->assertUnprocessable()->assertJsonPath('errors.desde.0', 'La fecha desde no es válida.');
+        $this->getJson('/asignaciones/1/ingresos?hasta=no-es-fecha')
+            ->assertUnprocessable()->assertJsonPath('errors.hasta.0', 'La fecha hasta no es válida.');
+        $this->getJson('/asignaciones/1/ingresos?desde=2026-01-05&hasta=2026-01-04')
+            ->assertUnprocessable()->assertJsonPath('errors.hasta.0', 'La fecha hasta debe ser igual o posterior a la fecha desde.');
     }
 
     #[DataProvider('connectionDrivers')]
