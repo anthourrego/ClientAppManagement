@@ -52,7 +52,6 @@ export default function Index({ name, basePath, clients, search }) {
         <PanelLayout name={name} basePath={basePath} current="clientes">
             <Head title="Clientes" />
             <section className="hero">
-                <span className="eyebrow">ADMINISTRACIÓN</span>
                 <h1>Clientes</h1>
                 <p>Consulta y administra los clientes registrados.</p>
             </section>

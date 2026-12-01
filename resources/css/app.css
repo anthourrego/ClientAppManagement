@@ -100,9 +100,12 @@ label:has(+ :is(input, select, textarea):required:not([readonly]))::after { cont
 .content > * + * { margin-top: 1.25rem; }
 .section-heading h1 { color: var(--heading); font-size: 1.25rem; font-weight: 800; }
 .section-heading p { display: none; color: var(--muted); font-size: .875rem; }
-.hero { padding: 1.5rem 1.25rem; border-left: 4px solid var(--color-prosof-lime); border-radius: 1rem; background: linear-gradient(120deg, rgb(168 212 46 / 18%), #fff); box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 0 0 1px var(--border); }
-.hero h1, .hero h2 { margin-top: .5rem; color: var(--heading); font-size: 1.5rem; font-weight: 800; letter-spacing: -.025em; }
-.hero p { margin-top: .5rem; color: #334155; font-size: .875rem; }
+.hero { padding: .75rem 1rem; border-left: 4px solid var(--color-prosof-lime); border-radius: .75rem; background: linear-gradient(120deg, rgb(168 212 46 / 10%), #fff); box-shadow: 0 0 0 1px var(--border); }
+.hero h1, .hero h2 { margin-top: .125rem; color: var(--heading); font-size: 1.25rem; font-weight: 800; letter-spacing: -.025em; }
+.hero p { margin-top: .125rem; color: #334155; font-size: .875rem; }
+.hero--summary { padding: 1.5rem 1.25rem; border-radius: 1rem; background: linear-gradient(120deg, rgb(168 212 46 / 18%), #fff); box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 0 0 1px var(--border); }
+.hero--summary h1, .hero--summary h2 { margin-top: .5rem; font-size: 1.5rem; }
+.hero--summary p { margin-top: .5rem; }
 .eyebrow { color: #262626; font-size: .75rem; font-weight: 700; letter-spacing: .1em; }
 .cards { display: grid; gap: 1rem; }
 .stat { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; border-radius: 1rem; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 0 0 1px var(--border); }
@@ -185,7 +188,8 @@ th { color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: u
 :root[data-theme="dark"] .sidebar nav a:hover { background: rgb(255 255 255 / 8%); }
 :root[data-theme="dark"] .sidebar nav a[aria-current="page"] { color: #a8d42e; background: rgb(168 212 46 / 15%); }
 :root[data-theme="dark"] .sidebar nav a[aria-current="page"] svg { color: #a8d42e; }
-:root[data-theme="dark"] .hero { background: linear-gradient(120deg, rgb(168 212 46 / 16%), #17271b); }
+:root[data-theme="dark"] .hero { background: linear-gradient(120deg, rgb(168 212 46 / 8%), #17271b); }
+:root[data-theme="dark"] .hero--summary { background: linear-gradient(120deg, rgb(168 212 46 / 16%), #17271b); }
 :root[data-theme="dark"] .hero p { color: #cbd5e1; }
 :root[data-theme="dark"] .eyebrow { color: #a8d42e; }
 :root[data-theme="dark"] .text-button { color: #f1f5f9; }
@@ -216,7 +220,7 @@ th { color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: u
     .panel-header { gap: 1.25rem; padding: 0 1.5rem; }
     .panel-subtitle, .section-heading p { display: block; }
     .content { padding: 1.25rem 1.5rem; }
-    .hero { padding: 1.5rem 1.75rem; }
+    .hero--summary { padding: 1.5rem 1.75rem; }
     .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .login-card { padding: 2.5rem; }
     .modal-backdrop { padding: 3rem 1rem; }

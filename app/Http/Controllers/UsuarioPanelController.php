@@ -16,10 +16,20 @@ class UsuarioPanelController extends Controller
 {
     public function index(Request $request): Response
     {
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $search = trim($validated['q'] ?? '');
+
         return Inertia::render('Usuarios/Index', [
             'name' => $request->user()->name,
             'currentId' => $request->user()->id,
-            'users' => User::query()->select('id', 'username', 'name', 'email', 'is_actived', 'last_login_at')->orderBy('username')->paginate(15)
+            'search' => $search,
+            'users' => User::query()->select('id', 'username', 'name', 'email', 'is_actived', 'last_login_at')
+                ->when($search !== '', function ($query) use ($search): void {
+                    $pattern = '%'.str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $search).'%';
+                    $query->where(fn ($query) => $query->whereRaw("username LIKE ? ESCAPE '!'", [$pattern])
+                        ->orWhereRaw("name LIKE ? ESCAPE '!'", [$pattern]));
+                })
+                ->orderBy('username')->paginate(15)->appends(['q' => $search])
                 ->through(fn (User $user): array => [
                     'id' => $user->id,
                     'usuario' => $user->username,

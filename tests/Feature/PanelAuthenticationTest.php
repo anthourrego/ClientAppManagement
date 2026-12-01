@@ -48,6 +48,20 @@ class PanelAuthenticationTest extends TestCase
         $this->get('/')->assertRedirect('/login');
     }
 
+    public function test_user_search_matches_name_or_username_and_treats_wildcards_as_text(): void
+    {
+        $this->user();
+        $this->post('/login', ['usuario' => 'admin', 'clave' => 'clave de prueba'])->assertRedirect('/');
+        User::factory()->create(['username' => 'operador', 'name' => 'Marina López', 'is_actived' => true]);
+        User::factory()->create(['username' => 'otro', 'name' => 'Otro usuario', 'is_actived' => true]);
+
+        $this->get('/usuarios?q=operador')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('search', 'operador')->where('users.total', 1)->where('users.data.0.name', 'Marina López'));
+        $this->get('/usuarios?q=Marina')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('users.total', 1)->where('users.data.0.usuario', 'operador'));
+        $this->get('/usuarios?q=%25')->assertOk()->assertInertia(fn ($page) => $page->where('users.total', 0));
+    }
+
     public function test_legacy_password_login_dashboard_and_logout(): void
     {
         $user = $this->user();

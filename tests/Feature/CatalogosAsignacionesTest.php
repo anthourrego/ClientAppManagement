@@ -500,6 +500,27 @@ class CatalogosAsignacionesTest extends TestCase
             ->where('items.data.2.AplicativoId', 'APP1')->where('items.data.2.ModulosCount', 2));
     }
 
+    public function test_catalog_search_filters_before_pagination_and_combines_with_application_filter(): void
+    {
+        $this->login();
+        DB::table('Aplicativo')->insert([
+            ['AplicativoId' => 'APP1', 'Nombre' => 'Comercial', 'Estado' => 'A'],
+            ['AplicativoId' => 'APP2', 'Nombre' => 'Otro', 'Estado' => 'A'],
+        ]);
+        for ($i = 1; $i <= 16; $i++) {
+            DB::table('Modulo')->insert(['ModuloId' => sprintf('VEN%02d', $i), 'AplicativoId' => 'APP1', 'Nombre' => sprintf('Ventas %02d', $i), 'Estado' => 'A']);
+        }
+        DB::table('Modulo')->insert(['ModuloId' => 'VEN99', 'AplicativoId' => 'APP2', 'Nombre' => 'Ventas otro', 'Estado' => 'A']);
+
+        $this->get('/aplicativos?q=APP1')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('search', 'APP1')->where('items.total', 1)->where('items.data.0.Nombre', 'Comercial'));
+        $this->get('/modulos?aplicativo=APP1&origen=aplicativos&q=VEN&page=2')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('search', 'VEN')->where('desdeAplicativos', true)->where('items.total', 16)
+            ->where('items.data.0.ModuloId', 'VEN16')
+            ->where('items.prev_page_url', fn ($url) => str_contains($url, 'q=VEN') && str_contains($url, 'aplicativo=APP1')));
+        $this->get('/modulos?q=%25')->assertOk()->assertInertia(fn ($page) => $page->where('items.total', 0));
+    }
+
     public function test_modules_can_be_filtered_by_application_across_pages(): void
     {
         $this->login();

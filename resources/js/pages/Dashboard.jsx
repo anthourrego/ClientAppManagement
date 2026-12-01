@@ -13,7 +13,7 @@ export default function Dashboard({ name, counts, basePath }) {
     return (
         <PanelLayout name={name} basePath={basePath} current="inicio">
             <Head title="Inicio" />
-                <section className="hero">
+                <section className="hero hero--summary">
                     <span className="eyebrow">PANEL DE GESTIÓN</span>
                     <h2>Bienvenido, {name}</h2>
                     <p>Resumen general de clientes y aplicativos.</p>

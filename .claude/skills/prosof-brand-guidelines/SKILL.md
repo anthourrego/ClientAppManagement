@@ -40,6 +40,7 @@ description: "Apply when creating, modifying, or reviewing Prosof's visual inter
 ## Interface implementation
 
 - Reuse existing CSS custom properties and component styles rather than introducing duplicate hard-coded brand values.
+- Use the compact `.hero` heading for modules, including future modules, to prioritize space for their content. Reserve `.hero--summary` for the larger welcome heading on the Resumen dashboard.
 - Keep branding changes scoped to the requested interface and avoid changing application behavior as part of visual work.
 - Preserve readable contrast, visible focus states, and the current light/dark theme behavior.
 - If an asset, font, or brand usage rule is unclear or unavailable, consult the manual or ask for an approved reference rather than inventing one.

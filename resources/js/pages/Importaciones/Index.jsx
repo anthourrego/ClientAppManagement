@@ -64,7 +64,7 @@ export default function Index({ name, basePath }) {
 
     return <PanelLayout name={name} basePath={basePath} current="importaciones">
         <Head title="Importar datos" />
-        <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Importar datos</h1><p>Importa manualmente las tablas de negocio desde otra base SQL Server.</p></section>
+        <section className="hero"><h1>Importar datos</h1><p>Importa manualmente las tablas de negocio desde otra base SQL Server.</p></section>
         <section className="table-card">
             <h2>Conexión de origen</h2>
             <p className={formHintClassName}>Usa una cuenta de solo lectura y un certificado confiable. La contraseña no se guarda.</p>

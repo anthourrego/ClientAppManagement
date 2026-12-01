@@ -18,6 +18,8 @@ class CatalogoController extends Controller
         $modulos = $catalogo === 'modulos';
         $aplicativo = $modulos ? $this->filteredApplication($request) : null;
         $filter = $this->filterParameters($request, $aplicativo);
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $search = trim($validated['q'] ?? '');
         $query = $modulos
             ? DB::table('Modulo as m')->leftJoin('Aplicativo as a', 'a.AplicativoId', '=', 'm.AplicativoId')
                 ->select('m.Id', 'm.ModuloId', 'm.AplicativoId', 'm.Nombre', 'm.Estado', 'a.Nombre as AplicativoNombre', 'a.AplicativoId as SelectedAplicativoId')
@@ -29,10 +31,19 @@ class CatalogoController extends Controller
                     'ModulosCount'
                 )->orderBy('a.Nombre')->orderBy('a.Id');
 
+        if ($search !== '') {
+            $pattern = '%'.str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $search).'%';
+            $code = $modulos ? 'm.ModuloId' : 'a.AplicativoId';
+            $name = $modulos ? 'm.Nombre' : 'a.Nombre';
+            $query->where(fn ($query) => $query->whereRaw("$code LIKE ? ESCAPE '!'", [$pattern])
+                ->orWhereRaw("$name LIKE ? ESCAPE '!'", [$pattern]));
+        }
+
         return Inertia::render('Catalogos/Index', [
             'name' => $request->user()->name,
             'catalogo' => $catalogo,
-            'items' => $query->paginate(15)->appends($filter),
+            'items' => $query->paginate(15)->appends([...$filter, 'q' => $search]),
+            'search' => $search,
             'aplicativoFiltrado' => $aplicativo,
             'desdeAplicativos' => isset($filter['origen']),
             'aplicativos' => $modulos

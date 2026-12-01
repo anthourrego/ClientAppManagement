@@ -215,7 +215,7 @@ export default function Index({ name, basePath, assignments, clientes, aplicativ
     return (
         <PanelLayout name={name} basePath={basePath} current="asignaciones" wide>
             <Head title="Asignaciones" />
-            <section className="hero"><span className="eyebrow">ADMINISTRACIÓN</span><h1>Asignaciones</h1><p>{clienteFiltrado ? `Asignaciones de ${clienteFiltrado.Nombre || clienteFiltrado.Nit || clienteFiltrado.ClienteId}.` : 'Relaciona clientes con sus aplicativos y habilita sus módulos.'}</p></section>
+            <section className="hero"><h1>Asignaciones</h1><p>{clienteFiltrado ? `Asignaciones de ${clienteFiltrado.Nombre || clienteFiltrado.Nit || clienteFiltrado.ClienteId}.` : 'Relaciona clientes con sus aplicativos y habilita sus módulos.'}</p></section>
             <div className="toolbar"><button className="primary-button" type="button" onClick={() => open()}><Icon name="plus" className="size-4 shrink-0" />Nueva asignación</button></div>
             {clienteFiltrado && <div className="flex flex-wrap gap-2"><Link className="secondary-button" href={`${basePath}/clientes`}>Volver a clientes</Link><Link className="secondary-button" href={`${basePath}/asignaciones`}>Ver todas las asignaciones</Link></div>}
             <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilters}>
